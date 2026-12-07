@@ -17,7 +17,8 @@ from engine.stress import (DEFAULT_STEPS, LEVERS, McRanges, headroom, monte_carl
                            tornado, two_way)
 
 BLUE, GREEN, RED, ORANGE, NAVY = "#5B9BD5", "#70AD47", "#C00000", "#ED7D31", "#1F3864"
-FMT = {"price": "{:+.0%}", "cost": "{:+.0%}", "speed": "{:.2f}x", "delay": "+{:d} Q"}
+FMT = {"price": "{:+.0%}", "cost": "{:+.0%}", "speed": "{:+.0%}", "delay": "+{:d} Q"}
+SPEED_ROWS = [-0.25, 0.0, 0.25, 0.50, 1.00]
 
 
 def _lay(fig, title, h=340):
@@ -35,7 +36,7 @@ def compute_tables(project) -> dict:
         tornado=tornado(project),
         irr_grid=two_way(project, "cost", [0.0, 0.05, 0.10, 0.15, 0.20], "price", [-0.10, -0.05, 0.0, 0.05, 0.10], "developer_irr"),
         pat_grid=two_way(project, "cost", [0.0, 0.05, 0.10, 0.15, 0.20], "price", [-0.10, -0.05, 0.0, 0.05, 0.10], "pat"),
-        peak_grid=two_way(project, "speed", [0.75, 1.0, 1.25, 1.5, 2.0], "delay", [0, 1, 2, 4], "peak"),
+        peak_grid=two_way(project, "speed", SPEED_ROWS, "delay", [0, 1, 2, 4], "peak"),
         headroom=headroom(project))
 
 
@@ -110,8 +111,9 @@ def render_stress(P, fingerprint: str, tables_fn=None):
     import streamlit as st
     cached = tables_fn or (lambda fp: compute_tables(from_dict(json.loads(fp))))
 
-    st.header("Stress testing & Monte Carlo")
-    st.caption("Levers act on top of the active scenario (page 1), exactly like the Excel STRESS sheet. Your inputs are never changed.")
+    import ui
+    ui.hero("Stress testing & Monte Carlo", "Push the deal until it breaks. Levers act on top of the active scenario, exactly like the "
+            "Excel STRESS sheet – your inputs are never changed.", "Risk lab")
     hurdle = P.finance.benchmarks["developer_irr"]
 
     # ---------- A. live sliders
@@ -120,7 +122,8 @@ def render_stress(P, fingerprint: str, tables_fn=None):
         c = st.columns(4)
         price = c[0].slider("Sales price shock", -30, 30, 0, 1, format="%d%%") / 100
         cost = c[1].slider("Construction cost shock", -10, 40, 0, 1, format="%d%%") / 100
-        speed = c[2].slider("Sales period multiplier", 0.50, 2.50, 1.00, 0.05, format="%.2fx")
+        speed = c[2].slider("Sales period change", -50, 150, 0, 5, format="%+d%%",
+                            help="+50% = every product takes 50% longer to sell; 0 = no change") / 100
         delay = c[3].slider("Extra delay (quarters)", 0, 8, 0, 1)
         base, s = outcome(P), outcome(P, price=price, cost=cost, speed=speed, delay=delay)
         if not s["ok"]:
@@ -170,13 +173,13 @@ def render_stress(P, fingerprint: str, tables_fn=None):
     # ---------- D. heat maps
     st.subheader("D · Two levers together – heat maps")
     h = st.columns(3)
-    pr, co_, sp, dl = [-0.10, -0.05, 0.0, 0.05, 0.10], [0.0, 0.05, 0.10, 0.15, 0.20], [0.75, 1.0, 1.25, 1.5, 2.0], [0, 1, 2, 4]
+    pr, co_, sp, dl = [-0.10, -0.05, 0.0, 0.05, 0.10], [0.0, 0.05, 0.10, 0.15, 0.20], SPEED_ROWS, [0, 1, 2, 4]
     h[0].plotly_chart(fig_heat(T["irr_grid"], co_, pr, "{:+.0%}", "{:+.0%}", "Developer IRR: price × cost", "{:.0%}",
                                y_title="cost", x_title="price"), width="stretch")
     h[1].plotly_chart(fig_heat(T["pat_grid"], co_, pr, "{:+.0%}", "{:+.0%}", "PAT (₹ Cr): price × cost", "{:,.0f}",
                                y_title="cost", x_title="price"), width="stretch")
-    h[2].plotly_chart(fig_heat(T["peak_grid"], sp, dl, "{:.2f}x", "+{} Q", "Peak investment (₹ Cr): speed × delay", "{:,.1f}",
-                               good_high=False, y_title="speed", x_title="delay"), width="stretch")
+    h[2].plotly_chart(fig_heat(T["peak_grid"], sp, dl, "{:+.0%}", "+{} Q", "Peak investment (₹ Cr): sales period × delay", "{:,.1f}",
+                               good_high=False, y_title="sales period", x_title="delay"), width="stretch")
 
     # ---------- E. headroom
     st.subheader("E · Headroom – how much can go wrong?")
@@ -187,8 +190,8 @@ def render_stress(P, fingerprint: str, tables_fn=None):
     e[1].metric("Cost overrun → EBITDA = 0", pct0(hr["cost_to_zero_ebitda"]))
     e[2].metric(f"Price shock → IRR = {hurdle:.0%}", pct0(hr["price_to_hurdle"]))
     e[3].metric(f"Cost overrun → IRR = {hurdle:.0%}", pct0(hr["cost_to_hurdle"]))
-    st.caption(("Sales speed: IRR stays above the hurdle up to 3.0x slower. " if hr["speed_to_hurdle"] is None
-                else f"Sales speed: IRR reaches the hurdle at {hr['speed_to_hurdle']:.2f}x. ") +
+    st.caption(("Sales speed: IRR stays above the hurdle even if sales take 200% longer. " if hr["speed_to_hurdle"] is None
+                else f"Sales speed: IRR reaches the hurdle when sales take {hr['speed_to_hurdle']:+.0%} longer. ") +
                ("Delay: IRR stays above the hurdle for every delay the model can test (up to 12 quarters)." if hr["delay_to_hurdle"] is None
                 else f"Delay: IRR falls below the hurdle at +{hr['delay_to_hurdle']} quarters."))
 
@@ -206,7 +209,7 @@ def render_stress(P, fingerprint: str, tables_fn=None):
             return (lo / scale, ml / scale, hi / scale)
         price_r = tri(c[0], "Price shock %", r.price, 100, "%.1f")
         cost_r = tri(c[1], "Cost shock %", r.cost, 100, "%.1f")
-        speed_r = tri(c[2], "Sales period ×", r.speed, 1, "%.2f")
+        speed_r = tri(c[2], "Sales period change %", r.speed, 100, "%.1f")
         st.write("Probability of an extra delay")
         d = st.columns(4)
         probs = {q: d[i].number_input(f"+{q} quarter(s) %", value=p * 100, min_value=0.0, max_value=100.0, step=5.0) / 100
