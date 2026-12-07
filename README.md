@@ -3,12 +3,14 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)
 ![Excel](https://img.shields.io/badge/Excel-Model-217346?logo=microsoftexcel&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-170%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-184%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 An **adaptive feasibility model for real estate development projects** (villas, apartments, plots, commercial and mixed use), built first in Excel and then rebuilt as a Python web app.
 
 Change the project duration, a payment plan or the product mix, and the whole model (timeline, customer collections, costs, cash flow, IRR and risk analysis) updates by itself. No quarter-by-quarter retyping.
+
+The app opens as a **blank template: every input is 0 or empty**, exactly like the Excel template, so every number on screen comes from what you type. A live scoreboard on every page shows what your last edit did to GDV, margin, IRR, NPV and peak funding. A sample project is one click away if you just want to explore.
 
 ### ▶ Live app: **https://real-estate-feasibility.streamlit.app**
 
@@ -28,6 +30,7 @@ This project replaces typed timing with **rules**:
 |---|---|
 | 12 % values, one per quarter, for construction spend | "S-curve over 16 quarters" |
 | "Slab casting due in Q9" | "Slab casting due when construction reaches 35%" |
+| A fixed instalment schedule | "ATS 30 days after booking", "possession 1 quarter after construction ends", "plinth in Q4", "CC on 15-Feb-2031" |
 | A launch quarter for every product | "Apartments launch 1 quarter after the villas" |
 
 The engine turns those rules into quarter-by-quarter numbers, and every row is checked to add up to exactly 100%.
@@ -38,11 +41,13 @@ The engine turns those rules into quarter-by-quarter numbers, and every row is c
 
 | Screen | What you get |
 |---|---|
-| **0 · Dashboard** | 12 KPI cards coloured against your benchmarks, 6 takeaways written automatically from the numbers, 7 interactive charts |
-| **S · Stress & Monte Carlo** | Live sliders (price, construction cost, sales speed, delay), scenario comparison, tornado chart, heat maps, headroom, and a Monte Carlo simulation with probabilities |
-| **1 to 8 · Inputs** | Forms and editable tables for project, land, scenarios, zones, products, product timing links, 21 cost heads, calculators (BAR, AIF, initial investment), payment plans, tax and benchmarks |
-| **9 · Checks & summary** | Every input problem in plain English, shown next to the field or row that caused it |
-| **Sidebar** | Save / open a project file, and a one-click **Excel report** (8 sheets) that anyone can read without the app |
+| **🏠 Start** | Start from zero, load the sample or open a saved deal; a setup tracker shows which of the 8 steps are done and what to do next |
+| **📊 Dashboard** | A GO / REVIEW / NO-GO verdict, an IRR-vs-hurdle gauge, a deal score, 12 KPI cards, auto-written takeaways, a quick what-if playground and 7 interactive charts |
+| **🧪 Stress & Monte Carlo** | Live sliders (price, construction cost, sales period, delay), scenario comparison, tornado chart, heat maps, headroom, and a Monte Carlo simulation with probabilities |
+| **1 to 8 · Inputs** | Project & land, scenarios (all % changes, 0 = no change), products (with quick-add buttons), product timing with a live Gantt chart, 21 cost heads with a "where the money goes" chart, calculators, payment plans and tax & benchmarks |
+| **7 · Payment plans** | Fully custom plans with 9 trigger types, ready-made templates, and an interactive "buyer's payment journey" chart |
+| **✅ Checks & summary** | Every open check in plain English, grouped by step, with a "Fix →" button |
+| **Sidebar** | Setup progress, live mini-KPIs, save / open a project file, and a one-click **Excel report** (8 sheets) |
 
 ### Sample results (Project Aurora, base case, JV deal)
 
@@ -87,7 +92,7 @@ inputs  ->  timeline  ->  curves  ->  collections  ->  costs  ->  cash flow  -> 
 
 ### A few rules worth knowing
 
-- **Construction-linked payments.** A milestone like "first floor roof at 35%" falls due in the quarter the product's cumulative construction progress crosses 35%. Buyers who booked earlier pay it then; buyers who book later pay it as a catch-up shortly after booking.
+- **Payment plans with any trigger.** Each milestone uses one of 9 trigger types: *Booking + days / months / quarters* (due that long after each buyer's booking; days and months round to the nearest quarter), *Launch / Construction start / Construction end + quarters*, *Construction % complete* (due in the quarter the product's cumulative construction crosses the %), *Fixed quarter* and *Fixed date*. Buyers who book after a milestone has fallen due pay it as a catch-up shortly after booking.
 - **Landowner (JV) payments.** The advance is paid first. The landowner then receives nothing more until his share of collections exceeds the advance, so the advance is recovered automatically.
 - **No double counting.** Items paid early as part of the initial investment (stamp duty, brokerage, legal, part of BAR) are taken out of their cost head's normal spending curve.
 - **IRR** is calculated on quarterly cash flows and annualised as (1 + quarterly IRR) to the power 4, minus 1.
@@ -101,7 +106,9 @@ The Python engine was built to reproduce the Excel model exactly, then protected
 - **Matches the Excel model** to about 0.0000000000001 in every quarter of every row: product timing, curves, collections, all 21 cost amounts, every cash-flow row, the P&L, all 18 key metrics and the full Excel stress sheet.
 - **Two independent methods for collections** (fast formula vs following every group of buyers quarter by quarter) agree in 8 different situations.
 - **Accounting identities hold in 54 combinations** of scenario, deal type, project type and catch-up rule: developer cash equals EBITDA, every cost is paid exactly once, the landowner receives exactly his share.
-- **170 automated tests** run in about 20 seconds. Planting a 1% error in a single formula makes 92 of them fail.
+- **The new payment-plan triggers match Excel exactly**: a villa plan using every new trigger type (`data/Excel_CLP_Trigger_Check.xlsx`) gives identical collections, cash flow and P&L in Python and Excel.
+- **The blank template is truly blank**: every input starts at 0 / empty, the model runs without errors, and typing the sample's inputs into it reproduces the sample's results exactly.
+- **184 automated tests** run in about 20 seconds.
 
 Run them yourself:
 
@@ -123,20 +130,21 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-**Option 3: in Google Colab, no installation.** Open the notebooks in the `notebooks` folder in order (Step 1 to Step 9). Each one explains and builds one part of the engine, compares it with the Excel model, and the later ones open the app.
+**Option 3: in Google Colab, no installation.** The notebooks in the `notebooks` folder show how each part of the engine was first built, step by step (Steps 1 to 9). They document the original build; the current code lives in `engine/` and the app files.
 
 ---
 
 ## Repository layout
 
 ```
-app.py              the Streamlit app (input screens, sidebar, navigation)
+app.py              the Streamlit app (start page, input screens, sidebar, navigation)
+ui.py               look & feel: theme, live scoreboard, setup tracker, verdict, gauges
 dashboard.py        dashboard screen and charts
 stress_view.py      stress testing and Monte Carlo screen
 engine/             the calculation engine (no screens, fully testable)
-tests/              170 automated tests
-data/               sample project file and the Excel model used by the comparison tests
-docs/               the Excel model, its user guide and a sample Excel report
+tests/              184 automated tests
+data/               sample project file and the Excel files used by the comparison tests
+docs/               the Excel template (all inputs 0), the filled sample, the user guide and a sample report
 notebooks/          step-by-step build notebooks for Google Colab (Steps 1 to 9)
 images/             charts used in this README
 ```
