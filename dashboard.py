@@ -15,7 +15,7 @@ import plotly.graph_objects as go
 
 from engine.inputs import CONSTRUCTION_HEADS
 from engine.report import key_metrics_table, kpi_cards, takeaways
-from engine.timeline import quarter_end
+from engine.timeline import quarter_end, project_start
 
 BLUE, GREEN, RED, ORANGE, GREY, NAVY = "#5B9BD5", "#70AD47", "#C00000", "#ED7D31", "#A5A5A5", "#1F3864"
 STATUS_STYLE = {"good": ("#E2F0D9", "#548235"), "review": ("#FFF2CC", "#BF8F00"), "neutral": ("#F2F5FA", NAVY)}
@@ -26,6 +26,22 @@ def _layout(fig, title, height=380):
                       legend=dict(orientation="h", y=-0.15), plot_bgcolor="white", hovermode="x unified")
     fig.update_xaxes(showgrid=False); fig.update_yaxes(gridcolor="#EDEDED")
     return fig
+
+
+def gantt_figure(project, tl):
+    """Selling & construction bars per product on a calendar axis."""
+    start = project_start(project)
+    rows = []
+    for t in tl.products.values():
+        rows.append(dict(Product=t.name, Activity="Selling", Start=quarter_end(start, t.launch - 1) + timedelta(days=1), End=quarter_end(start, t.sales_end)))
+        rows.append(dict(Product=t.name, Activity="Construction", Start=quarter_end(start, t.cons_start - 1) + timedelta(days=1), End=quarter_end(start, t.cons_end)))
+    df = pd.DataFrame(rows, columns=["Product", "Activity", "Start", "End"])
+    f = px.timeline(df, x_start="Start", x_end="End", y="Product", color="Activity",
+                    color_discrete_map={"Selling": GREEN, "Construction": BLUE})
+    f.update_yaxes(autorange="reversed"); f.update_layout(barmode="group")
+    f = _layout(f, "Project timeline (selling & construction)", max(260, 70 * len(tl.products) + 120))
+    f.update_layout(hovermode="closest")
+    return f
 
 
 def charts(project, res) -> dict:
@@ -96,51 +112,71 @@ def charts(project, res) -> dict:
     figs["cumulative"] = _layout(f, "Cumulative cash in vs cash out (₹ Cr) – the gap is profit building up", 380)
 
     # 7. Gantt
-    start = project.info.start_date
-    rows = []
-    for t in tl.products.values():
-        rows.append(dict(Product=t.name, Activity="Selling", Start=quarter_end(start, t.launch - 1) + timedelta(days=1), End=quarter_end(start, t.sales_end)))
-        rows.append(dict(Product=t.name, Activity="Construction", Start=quarter_end(start, t.cons_start - 1) + timedelta(days=1), End=quarter_end(start, t.cons_end)))
-    f = px.timeline(pd.DataFrame(rows), x_start="Start", x_end="End", y="Product", color="Activity",
-                    color_discrete_map={"Selling": GREEN, "Construction": BLUE})
-    f.update_yaxes(autorange="reversed"); f.update_layout(barmode="group")
-    figs["gantt"] = _layout(f, "Project timeline (selling & construction)", 340)
-    figs["gantt"].update_layout(hovermode="closest")
+    figs["gantt"] = gantt_figure(project, tl)
     return figs
 
 
-def _card_html(c) -> str:
-    bg, fg = STATUS_STYLE[c["status"]]
-    return (f"<div style='background:{bg};border-radius:10px;padding:10px 14px;margin-bottom:12px;border-top:4px solid {fg};'>"
-            f"<div style='font-size:12px;color:#595959;font-weight:600'>{c['label']}</div>"
-            f"<div style='font-size:26px;font-weight:700;color:{fg};line-height:1.25'>{c['value']}</div>"
-            f"<div style='font-size:11px;color:#595959'>{c['sub']}</div></div>")
-
-
-def render_dashboard(project, res):
+def render_dashboard(project, res, issues=()):
     import streamlit as st
-    info = project.info
-    st.markdown(f"## {info.name} — Feasibility dashboard")
-    tl = res["timeline"]
-    st.caption(f"{info.location} · {info.project_type} · {info.deal_type} deal · scenario: **{info.scenario}** · "
-               f"{project.land.area_sqyd / 4840:,.1f} acres · {res['costs'].total_sa:,.0f} sq ft saleable · "
-               f"{info.start_date:%b %Y} – {tl.end_dates[tl.last_q - 1]:%b %Y}" if tl.last_q else "")
-    if res["problems"]:
-        st.error(f"✖ {len(res['problems'])} check(s) failed – results may be wrong. See '9 · Checks & summary'.")
-    else:
-        st.success("✔ ALL CHECKS PASSED")
+    import ui
+    from engine.stress import outcome
+    info, tl, pnl = project.info, res["timeline"], res["cashflow"].pnl
+    code, label, reason = ui.verdict(project, res, list(issues))
+    when = f"{project_start(project):%b %Y} – {tl.end_dates[tl.last_q - 1]:%b %Y}" if tl.last_q else "timeline not set yet"
+    ui.hero(f"{info.name or 'Untitled project'}", f"{info.location or 'Location –'} · {info.project_type or 'type –'} · "
+            f"{info.deal_type or 'deal –'} · scenario {info.scenario or '–'} · {when}", "Feasibility dashboard")
 
+    if pnl["revenue"] <= 0:
+        ui.empty_state("🏗️", "Your dashboard is waiting for numbers",
+                       "Every input starts at zero. Fill <b>1 · Project & land</b>, add a product on <b>3 · Products</b> and give it a "
+                       "payment plan – the KPIs, verdict and charts appear here and update with every keystroke.")
+        return
+
+    # ---------- verdict, gauge and deal score
+    c1, c2, c3 = st.columns([1.15, 1, 1])
+    with c1:
+        st.markdown(f"<div class='card'><div class='lab' style='color:#64748B;font-weight:700;font-size:.78rem'>VERDICT</div>"
+                    f"<div style='margin:10px 0 8px 0'>{ui.pill(code, label)}</div><p>{reason}</p>"
+                    f"<p style='margin-top:10px'>PAT <b>{ui.fmt_cr(pnl['pat'])}</b> on GDV <b>{ui.fmt_cr(pnl['revenue'], 0)}</b> · "
+                    f"EBITDA margin <b>{ui.fmt_pct(pnl['ebitda_margin'])}</b></p></div>", unsafe_allow_html=True)
+    c2.plotly_chart(ui.gauge_figure(res["cashflow"].metrics["developer_irr"], project.finance.benchmarks["developer_irr"]),
+                    width="stretch", config={"displayModeBar": False})
+    c3.plotly_chart(ui.score_figure(ui.deal_score(res)), width="stretch", config={"displayModeBar": False})
+
+    # ---------- KPI cards
     cards = kpi_cards(project, res)
     for row in range(3):
         cols = st.columns(4)
-        for col, c in zip(cols, cards[row * 4:(row + 1) * 4]):
-            col.markdown(_card_html(c), unsafe_allow_html=True)
+        for j, (col, c) in enumerate(zip(cols, cards[row * 4:(row + 1) * 4])):
+            col.markdown(ui.kpi_card_html(c, row * 4 + j), unsafe_allow_html=True)
     st.caption("Green = beats the benchmark (page 8) · amber = review · blue = information")
 
     with st.container(border=True):
-        st.markdown("#### 📝 Key takeaways (written automatically from the model)")
+        st.markdown("#### 📝 Key takeaways – written by the model from your inputs")
         for i, t in enumerate(takeaways(project, res), 1):
             st.markdown(f"**{i}.** {t}")
+
+    # ---------- quick what-if playground
+    with st.expander("🎛️ Quick what-if – drag a slider and watch the deal react (your inputs are not changed)", expanded=False):
+        q = st.columns(4)
+        price = q[0].slider("Sales price", -30, 30, 0, 1, format="%d%%", key="qw_price") / 100
+        cost = q[1].slider("Construction cost", -20, 40, 0, 1, format="%d%%", key="qw_cost") / 100
+        speed = q[2].slider("Sales period", -50, 150, 0, 5, format="%+d%%", key="qw_speed",
+                            help="+50% = every product takes 50% longer to sell") / 100
+        delay = q[3].slider("Delay (quarters)", 0, 8, 0, 1, key="qw_delay")
+        if price or cost or speed or delay:
+            b, s = outcome(project), outcome(project, price=price, cost=cost, speed=speed, delay=delay)
+            k = st.columns(4)
+            pp = lambda v: "n/a" if v is None else f"{v:.1%}"
+            k[0].metric("Developer IRR", pp(s["developer_irr"]),
+                        None if s["developer_irr"] is None or b["developer_irr"] is None else f"{(s['developer_irr'] - b['developer_irr']) * 100:+.1f} pts")
+            k[1].metric("PAT", f"₹{s['pat']:,.1f} Cr", f"{s['pat'] - b['pat']:+,.1f}")
+            k[2].metric("Developer NPV", f"₹{s['developer_npv']:,.1f} Cr", f"{s['developer_npv'] - b['developer_npv']:+,.1f}")
+            k[3].metric("Peak funding", f"₹{s['peak']:,.1f} Cr", f"{s['peak'] - b['peak']:+,.1f}", delta_color="inverse")
+            if not s["ok"]:
+                st.warning("This combination breaks a model check (e.g. the project runs past 40 quarters).")
+        else:
+            st.caption("Move any slider – the full model re-runs instantly. The Stress & Monte Carlo page goes much deeper.")
 
     figs = charts(project, res)
     t1, t2, t3, t4 = st.tabs(["💰 Cash flow & funding", "🧱 Costs & revenue", "🏦 Collections", "📅 Timeline"])
@@ -153,14 +189,13 @@ def render_dashboard(project, res):
         c1, c2 = st.columns(2)
         c1.plotly_chart(figs["costs"], width="stretch")
         c2.plotly_chart(figs["revenue"], width="stretch")
-        pnl = res["cashflow"].pnl
         st.dataframe(pd.DataFrame([["Revenue", pnl["revenue"]], ["Total cost", pnl["total_cost"]], ["EBITDA", pnl["ebitda"]],
                                    [f"Tax ({pnl['tax_rate']:.1%})", pnl["tax"]], ["PAT", pnl["pat"]]],
                                   columns=["P&L", "₹ Crore"]).round(2), hide_index=True)
     with t3:
         st.plotly_chart(figs["collections"], width="stretch")
-        st.dataframe(pd.DataFrame([{"Product": s.product, "Milestone": s.name, "% of sale": f"{s.pct:.1%}", "Falls due": s.text}
-                                   for s in res["collections"].schedule]), hide_index=True, width="stretch", height=300)
+        st.dataframe(pd.DataFrame([{"Product": s.product, "Milestone": s.name, "Trigger": s.trigger, "% of sale": f"{s.pct:.1%}",
+                                    "Falls due": s.text} for s in res["collections"].schedule]), hide_index=True, width="stretch", height=300)
     with t4:
         st.plotly_chart(figs["gantt"], width="stretch")
         st.dataframe(pd.DataFrame([{"Product": t.name, "How it was decided": t.note} for t in tl.products.values()]),
