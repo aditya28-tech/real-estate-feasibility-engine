@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .inputs import Project, CRORE, HORIZON_Q, MANUAL_CURVES, CONSTRUCTION_HEADS
+from .inputs import Project, CRORE, HORIZON_Q, MANUAL_CURVES, CONSTRUCTION_HEADS, BASIC_CURVES
 from .timeline import Timeline
 
 
@@ -77,8 +77,9 @@ def build_curves(project: Project, tl: Timeline) -> Curves:
         t = tl.products[p.name]
         cv.revenue[p.name] = p.area_sqft * p.rate * (1 + sc.price_change) / CRORE
         cv.construction_cost[p.name] = p.area_sqft * p.construction_rate * (1 + sc.cost_change) / CRORE
-        cv.sales_pct[p.name] = spread(p.sales_curve, t.launch, t.sales_end)
-        cv.cons_pct[p.name] = spread(p.construction_curve, t.cons_start, t.cons_end)
+        cv.sales_pct[p.name] = spread(p.sales_curve, t.launch, t.sales_end) if p.sales_curve in BASIC_CURVES else np.zeros(HORIZON_Q)
+        cv.cons_pct[p.name] = (spread(p.construction_curve, t.cons_start, t.cons_end) if p.construction_curve in BASIC_CURVES
+                               else np.zeros(HORIZON_Q))
         cv.cons_cum[p.name] = np.cumsum(cv.cons_pct[p.name])
 
     names = [p.name for p in active]
@@ -104,9 +105,11 @@ def build_curves(project: Project, tl: Timeline) -> Curves:
             cv.cost_pct[c.key] = spread("Even", 1, tl.last_q)
         elif curve == "At Project End":
             cv.cost_pct[c.key] = spread("Upfront", tl.last_q, tl.last_q)
-        else:                                                   # Upfront / Even / Front / Back / S-curve
+        elif curve in MANUAL_CURVES and tl.cost_windows.get(c.key):   # Upfront / Even / Front / Back / S-curve
             s, e = tl.cost_windows[c.key]
-            cv.cost_pct[c.key] = spread(curve, s, e)
+            cv.cost_pct[c.key] = spread(curve, s or 0, e or 0)
+        else:                                                   # no curve picked yet -> nothing is spent (flagged by the checks)
+            cv.cost_pct[c.key] = np.zeros(HORIZON_Q)
 
     # checks: every active row must total 100%
     for n in names:
