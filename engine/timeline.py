@@ -25,6 +25,17 @@ def quarter_end(start: date, q: int) -> date:
     return nxt - timedelta(days=1)
 
 
+def next_quarter_end(today: date | None = None) -> date:
+    """The quarter end on or after today - used as a stand-in while no start date has been entered."""
+    t = today or date.today()
+    m = ((t.month - 1) // 3 + 1) * 3
+    return quarter_end(date(t.year, m, 1), 1)          # last day of the quarter's final month
+
+
+def project_start(project) -> date:
+    return project.info.start_date or next_quarter_end()
+
+
 def fy_label(d: date) -> str:
     """Indian financial year (April-March), e.g. 30-Jun-2027 -> 'FY 2027-28'."""
     fy_end = d.year + (1 if d.month > 3 else 0)
@@ -119,7 +130,7 @@ def resolve_products(project: Project) -> tuple[dict, list]:
 
 # ------------------------------------------------------------------ the full timeline
 def build_timeline(project: Project) -> Timeline:
-    start = project.info.start_date
+    start = project_start(project)                  # stand-in date while the template is still empty
     qs = list(range(1, HORIZON_Q + 1))
     ends = [quarter_end(start, q) for q in qs]
     tl = Timeline(quarters=qs, end_dates=ends,
@@ -153,6 +164,7 @@ def build_timeline(project: Project) -> Timeline:
         if not c.applicable:
             tl.cost_windows[c.key] = None
         elif curve in MANUAL_CURVES:
+            s = int(s or 0); e = int(e or 0)
             tl.cost_windows[c.key] = (s, s if curve == "Upfront" else e)
         elif curve == "Follow Project Life":
             tl.cost_windows[c.key] = (1, tl.last_q)
