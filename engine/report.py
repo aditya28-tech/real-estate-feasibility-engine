@@ -56,6 +56,9 @@ def kpi_cards(project: Project, res: dict) -> list:
 def takeaways(project: Project, res: dict) -> list:
     cf, cr, co = res["cashflow"], res["costs"], res["collections"]
     pnl, m, bm, L = cf.pnl, cf.metrics, project.finance.benchmarks, project.land
+    if not pnl["revenue"]:
+        return ["Nothing to summarise yet – add at least one product with a saleable area and a sales rate, "
+                "and the takeaways will write themselves from your inputs."]
     out = [
         f"The project generates {_cr(pnl['revenue'], 0)} of revenue against {_cr(pnl['total_cost'], 0)} of cost – "
         f"EBITDA {_cr(pnl['ebitda'], 0)} ({pnl['ebitda_margin']:.1%}) and PAT {_cr(pnl['pat'], 0)} ({pnl['pat_margin']:.1%}).",
