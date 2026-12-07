@@ -24,42 +24,24 @@
   "scenarios": [
     {
       "name": "Best Case",
-      "sales_period_mult": 0.75,
+      "sales_period_change": -0.25,
       "price_change": 0.05,
       "cost_change": 0.0,
       "delay_q": 0
     },
     {
       "name": "Base Case",
-      "sales_period_mult": 1.0,
+      "sales_period_change": 0.0,
       "price_change": 0.0,
       "cost_change": 0.0,
       "delay_q": 0
     },
     {
       "name": "Worst Case",
-      "sales_period_mult": 1.5,
+      "sales_period_change": 0.5,
       "price_change": -0.075,
       "cost_change": 0.075,
       "delay_q": 2
-    }
-  ],
-  "zones": [
-    {
-      "name": "Villa Development",
-      "share": 0.35
-    },
-    {
-      "name": "Apartment Development",
-      "share": 0.5
-    },
-    {
-      "name": "Plotted Development",
-      "share": 0.15
-    },
-    {
-      "name": "Other / Clubhouse",
-      "share": 0.0
     }
   ],
   "products": [
@@ -538,55 +520,64 @@
           "name": "Earnest money",
           "trigger": "Booking + quarters",
           "value": 0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Agreement to sell (ATS)",
           "trigger": "Booking + quarters",
           "value": 1,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Commencement of construction",
           "trigger": "Construction % complete",
           "value": 0.05,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Ground plinth",
           "trigger": "Construction % complete",
           "value": 0.15,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "First floor roof casting",
           "trigger": "Construction % complete",
           "value": 0.35,
-          "pct": 0.15
+          "pct": 0.15,
+          "due_date": null
         },
         {
           "name": "Second floor roof casting",
           "trigger": "Construction % complete",
           "value": 0.55,
-          "pct": 0.15
+          "pct": 0.15,
+          "due_date": null
         },
         {
           "name": "Third floor roof casting",
           "trigger": "Construction % complete",
           "value": 0.75,
-          "pct": 0.15
+          "pct": 0.15,
+          "due_date": null
         },
         {
           "name": "Completion certificate (CC)",
           "trigger": "Construction % complete",
           "value": 0.95,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Possession",
           "trigger": "Construction % complete",
           "value": 1.0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         }
       ]
     },
@@ -597,67 +588,78 @@
           "name": "Booking amount",
           "trigger": "Booking + quarters",
           "value": 0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Agreement to sell (ATS)",
           "trigger": "Booking + quarters",
           "value": 1,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Foundation completion",
           "trigger": "Construction % complete",
           "value": 0.1,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Podium / plinth",
           "trigger": "Construction % complete",
           "value": 0.2,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Slab casting – 25% floors",
           "trigger": "Construction % complete",
           "value": 0.35,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Slab casting – 50% floors",
           "trigger": "Construction % complete",
           "value": 0.5,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Slab casting – 75% floors",
           "trigger": "Construction % complete",
           "value": 0.65,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Top slab casting",
           "trigger": "Construction % complete",
           "value": 0.8,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Brickwork & plaster",
           "trigger": "Construction % complete",
           "value": 0.9,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Flooring & finishing",
           "trigger": "Construction % complete",
           "value": 0.95,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Possession",
           "trigger": "Construction % complete",
           "value": 1.0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         }
       ]
     },
@@ -668,31 +670,36 @@
           "name": "Booking amount",
           "trigger": "Booking + quarters",
           "value": 0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Agreement to sell (ATS)",
           "trigger": "Booking + quarters",
           "value": 1,
-          "pct": 0.2
+          "pct": 0.2,
+          "due_date": null
         },
         {
           "name": "Roads & services start",
           "trigger": "Construction % complete",
           "value": 0.25,
-          "pct": 0.2
+          "pct": 0.2,
+          "due_date": null
         },
         {
           "name": "Services 60% complete",
           "trigger": "Construction % complete",
           "value": 0.6,
-          "pct": 0.2
+          "pct": 0.2,
+          "due_date": null
         },
         {
           "name": "Possession / registry",
           "trigger": "Construction % complete",
           "value": 1.0,
-          "pct": 0.3
+          "pct": 0.3,
+          "due_date": null
         }
       ]
     },
@@ -703,19 +710,22 @@
           "name": "Booking amount",
           "trigger": "Booking + quarters",
           "value": 0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Down payment",
           "trigger": "Booking + quarters",
           "value": 1,
-          "pct": 0.8
+          "pct": 0.8,
+          "due_date": null
         },
         {
           "name": "Possession",
           "trigger": "Construction % complete",
           "value": 1.0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         }
       ]
     },
@@ -726,151 +736,176 @@
           "name": "Booking amount",
           "trigger": "Booking + quarters",
           "value": 0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Agreement to sell (ATS)",
           "trigger": "Booking + quarters",
           "value": 1,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         },
         {
           "name": "Excavation",
           "trigger": "Construction % complete",
           "value": 0.03,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Foundation / raft",
           "trigger": "Construction % complete",
           "value": 0.08,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 1",
           "trigger": "Construction % complete",
           "value": 0.12,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 2",
           "trigger": "Construction % complete",
           "value": 0.15625,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 3",
           "trigger": "Construction % complete",
           "value": 0.1925,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 4",
           "trigger": "Construction % complete",
           "value": 0.22875,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 5",
           "trigger": "Construction % complete",
           "value": 0.265,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 6",
           "trigger": "Construction % complete",
           "value": 0.30125,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 7",
           "trigger": "Construction % complete",
           "value": 0.3375,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 8",
           "trigger": "Construction % complete",
           "value": 0.37375,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 9",
           "trigger": "Construction % complete",
           "value": 0.41,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 10",
           "trigger": "Construction % complete",
           "value": 0.44625,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 11",
           "trigger": "Construction % complete",
           "value": 0.4825,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 12",
           "trigger": "Construction % complete",
           "value": 0.51875,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 13",
           "trigger": "Construction % complete",
           "value": 0.555,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 14",
           "trigger": "Construction % complete",
           "value": 0.59125,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 15",
           "trigger": "Construction % complete",
           "value": 0.6275,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 16",
           "trigger": "Construction % complete",
           "value": 0.66375,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Slab casting – floor 17",
           "trigger": "Construction % complete",
           "value": 0.7,
-          "pct": 0.025
+          "pct": 0.025,
+          "due_date": null
         },
         {
           "name": "Brickwork",
           "trigger": "Construction % complete",
           "value": 0.78,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Plaster & MEP",
           "trigger": "Construction % complete",
           "value": 0.85,
-          "pct": 0.05
+          "pct": 0.05,
+          "due_date": null
         },
         {
           "name": "Flooring & finishing",
           "trigger": "Construction % complete",
           "value": 0.92,
-          "pct": 0.075
+          "pct": 0.075,
+          "due_date": null
         },
         {
           "name": "Possession",
           "trigger": "Construction % complete",
           "value": 1.0,
-          "pct": 0.1
+          "pct": 0.1,
+          "due_date": null
         }
       ]
     }
