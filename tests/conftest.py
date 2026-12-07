@@ -9,7 +9,9 @@ sys.path.insert(0, BASE)
 from engine.inputs import sample_project          # noqa: E402
 from engine.cashflow import run_model             # noqa: E402
 
-EXCEL_PATH = os.path.join(BASE, "data", "Feasibility_Engine_FINAL.xlsx")
+EXCEL_PATH = os.path.join(BASE, "data", "Feasibility_Engine_Sample.xlsx")        # the Excel model filled with the sample
+TEMPLATE_PATH = os.path.join(BASE, "data", "Feasibility_Engine_FINAL.xlsx")      # the blank Excel template (all inputs 0)
+TRIGGER_CHECK_PATH = os.path.join(BASE, "data", "Excel_CLP_Trigger_Check.xlsx")  # sample + a villa plan using the new triggers
 
 
 @pytest.fixture
