@@ -45,8 +45,29 @@ def test_catches_booking_lag_above_12(project):
     assert "booking lag" in _errors_after(project, lambda p: setattr(p.plan("CLP – Apartment").milestones[1], "value", 13))
 
 
-def test_catches_zone_shares_above_100(project):
-    assert "Zone shares" in _errors_after(project, lambda p: setattr(p.zones[0], "share", 0.9))
+def test_catches_bad_values_for_the_new_trigger_types(project):
+    def set_(trigger, value, due=None):
+        def change(p):
+            m = p.plan("CLP – Villa").milestones[3]
+            m.trigger, m.value, m.due_date = trigger, value, due
+        return change
+    assert "days after booking" in _errors_after(project, set_("Booking + days", 2000))
+    assert "months after booking" in _errors_after(project, set_("Booking + months", 40))
+    assert "quarter must be a whole number 1–40" in _errors_after(project, set_("Fixed quarter (Q no.)", 45))
+    assert "whole number between -40 and 40" in _errors_after(project, set_("Launch + quarters", 2.5))
+    assert "pick the due date" in _errors_after(project, set_("Fixed date", 0, None))
+    assert _errors_after(project, set_("Fixed date", 0, "2029-03-15")) == ""
+    assert _errors_after(project, set_("Construction end + quarters", -2)) == ""
+
+
+def test_old_project_files_still_open(project):
+    """Files saved by the first app version (multiplier scenarios, zone shares) open with the same meaning."""
+    from engine.inputs import from_dict
+    d = to_dict(project)
+    for sc, mult in zip(d["scenarios"], (0.75, 1.0, 1.5)):
+        sc.pop("sales_period_change"); sc["sales_period_mult"] = mult
+    d["zones"] = [{"name": "Villa Development", "share": 0.35}]
+    assert to_dict(from_dict(d)) == to_dict(project)
 
 
 def test_catches_advance_instalments_too_big(project):
@@ -75,3 +96,39 @@ def test_project_type_filters_products(project):
         p = copy.deepcopy(project)
         p.info.project_type = ptype
         assert [x.name for x in p.active_products()] == names
+
+
+def test_blank_template_starts_at_zero():
+    """Like the Excel FINAL template: every number 0, every text / date / dropdown empty, nothing crashes."""
+    from engine.inputs import blank_project, is_blank
+    from engine.cashflow import run_model
+    p = blank_project()
+    def walk(x, path=""):
+        if isinstance(x, dict):
+            for k, v in x.items(): yield from walk(v, f"{path}.{k}")
+        elif isinstance(x, list):
+            for i, v in enumerate(x): yield from walk(v, f"{path}[{i}]")
+        else:
+            yield path, x
+    names = {"Best Case", "Base Case", "Worst Case", "Follow Collections", "Follow Construction"}
+    for path, v in walk(to_dict(p)):
+        if path.endswith(".name") or path.endswith(".key") or isinstance(v, bool) or v is None:
+            continue
+        assert v in (0, 0.0, "") or v in names, f"{path} = {v!r}"
+    assert is_blank(p)
+    r = run_model(p)
+    assert r["cashflow"].pnl["revenue"] == 0 and r["cashflow"].metrics["developer_irr"] is None
+    assert any("start date" in x for x in r["problems"]) and any("No product" in x for x in r["problems"])
+
+
+def test_filling_the_blank_template_gives_the_sample_results():
+    """Typing the sample's inputs into the blank template reproduces the sample exactly (structure is identical)."""
+    from engine.inputs import blank_project, from_dict, sample_project
+    from engine.cashflow import run_model
+    filled = blank_project()
+    s = to_dict(sample_project())
+    d = to_dict(filled)
+    d.update({k: s[k] for k in ("info", "land", "scenarios", "products", "plans", "bar", "aif", "initial", "catch_up_lag", "finance")})
+    d["costs"] = s["costs"]
+    a, b = run_model(from_dict(d)), run_model(sample_project())
+    assert a["problems"] == [] and abs(a["cashflow"].metrics["developer_irr"] - b["cashflow"].metrics["developer_irr"]) < 1e-12
