@@ -29,6 +29,10 @@ CR, PCT, INT, QF = '#,##0.00;(#,##0.00);"-"', '0.0%;(0.0%);"-"', '#,##0;(#,##0);
 JSON_SHEET = "_project"
 
 
+def _div(a, b):
+    return a / b if b else 0.0
+
+
 class _Sheet:
     """Tiny helper that writes rows top-down with consistent styling."""
     def __init__(self, wb, title, widths=(34,) + (14,) * 45):
@@ -126,18 +130,16 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
     s.section("PROJECT & LAND", 6)
     L = project.land
     for lab, v, f in [("Project name", info.name, None), ("Location", info.location, None), ("Project type", info.project_type, None),
-                      ("Project start (Q1)", info.start_date, "dd-mmm-yyyy"), ("Deal type", info.deal_type, None), ("Taxable entity", info.entity, None),
+                      ("Project start (Q1)", info.start_date or "not entered", "dd-mmm-yyyy"), ("Deal type", info.deal_type, None), ("Taxable entity", info.entity, None),
                       ("Active scenario", info.scenario, None), ("Land area (sq yd)", L.area_sqyd, INT), ("Market rate (₹/sq yd)", L.market_rate, INT),
                       ("DLC rate (₹/sq m)", L.dlc_rate_sqm, INT), ("Landowner share (JV)", L.lo_share, PCT), ("Stamp duty JV (% of DLC)", L.stamp_duty_jv, '0.00%'),
                       ("Purchase rate – outright (₹/sq yd)", L.purchase_rate, INT), ("Stamp duty – outright", L.stamp_duty_outright, '0.00%'),
                       ("Land payment curve / start / end", f"{L.payment_curve} Q{L.payment_start_q}–Q{L.payment_end_q}", None),
                       ("Catch-up lag (quarters)", project.catch_up_lag, '0')]:
         s.row([lab, v], [None, f])
-    s.gap(); s.section("SCENARIOS & ZONES", 6)
-    s.header(["Scenario", "Sales period ×", "Price change", "Cost change", "Delay (Q)"])
-    for sc in project.scenarios: s.row([sc.name, sc.sales_period_mult, sc.price_change, sc.cost_change, sc.delay_q], [None, '0.00"x"', PCT, PCT, '0'])
-    s.header(["Zone", "Share of land"])
-    for z in project.zones: s.row([z.name, z.share], [None, PCT])
+    s.gap(); s.section("SCENARIOS (all % changes – 0 = no change)", 6)
+    s.header(["Scenario", "Sales period change", "Price change", "Cost change", "Delay (Q)"])
+    for sc in project.scenarios: s.row([sc.name, sc.sales_period_change, sc.price_change, sc.cost_change, sc.delay_q], [None, PCT, PCT, PCT, '0'])
     s.gap(); s.section("PRODUCTS (with final timing)", 16)
     s.header(["Product", "Zone", "Category", "Included", "Area (sq ft)", "Rate ₹/sq ft", "Constr. ₹/sq ft", "Sales period", "Sales curve",
               "Constr. qtrs", "Payment plan", "Launch", "Sales end", "Constr. start", "Constr. end", "How timing was decided"])
@@ -152,7 +154,7 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
         a = cr.amounts[c_.key]
         s.row([c_.name, c_.rate1, c_.rate2 if c_.rate2 is not None else c_.basis, "Yes" if c_.applicable else "No", c_.curve, c_.start_q, c_.end_q,
                a, a * CRORE / sa, a / cr.total_revenue if cr.total_revenue else 0], [None, '#,##0.####', None, None, None, '0', '0', CR, INT, '0.00%'])
-    s.row(["TOTAL COST", None, None, None, None, None, None, cr.total_cost, cr.total_cost * CRORE / sa, cr.total_cost / cr.total_revenue],
+    s.row(["TOTAL COST", None, None, None, None, None, None, cr.total_cost, cr.total_cost * CRORE / sa, _div(cr.total_cost, cr.total_revenue)],
           [None] * 7 + [CR, INT, '0.00%'], bold=True, fill=TOT)
     s.gap(); s.section("CALCULATORS", 6)
     b = cr.bar
@@ -164,11 +166,13 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
     s.row(["Initial investment used (" + info.deal_type + ")", cr.initial_used], [None, CR], bold=True, fill=TOT)
     s.gap(); s.section("PAYMENT PLANS (CLP)", 6)
     s.header(["Plan / milestone", "Trigger", "Value", "% of sale", "Used by"])
+    unit = {"Construction % complete": '0%', "Booking + days": '0" days"', "Booking + months": '0" months"', "Fixed quarter (Q no.)": '"Q"0'}
     for pl in project.plans:
         s.row([pl.name, "", "", sum(m_.pct for m_ in pl.milestones), ", ".join(p.name for p in project.products if p.clp_plan == pl.name)],
               [None, None, None, PCT], bold=True, fill=TOT)
         for m_ in pl.milestones:
-            s.row(["   " + m_.name, m_.trigger, m_.value, m_.pct], [None, None, '0' if m_.trigger.startswith("Booking") else '0%', PCT])
+            val = m_.due_date if m_.trigger == "Fixed date" else m_.value
+            s.row(["   " + m_.name, m_.trigger, val, m_.pct], [None, None, unit.get(m_.trigger, '+0" qtr";-0" qtr";0" qtr"'), PCT])
     s.gap(); s.section("TAX, COST OF EQUITY & BENCHMARKS", 6)
     fz = project.finance
     for lab, v, f in [("Tax – Company", fz.tax_company, PCT), ("Tax – LLP", fz.tax_llp, PCT), ("Cost of equity", fz.cost_of_equity, PCT)] + \
@@ -182,13 +186,13 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
     s.section("A. REVENUE STATEMENT", 5); s.header(["Product", "₹ Crore", "₹ / sq ft", "% of total", "Category"])
     sc_ = project.scenario()
     for p in project.active_products():
-        s.row([p.name, cv.revenue[p.name], p.rate * (1 + sc_.price_change), cv.revenue[p.name] / cr.total_revenue, p.category], [None, CR, INT, PCT])
+        s.row([p.name, cv.revenue[p.name], p.rate * (1 + sc_.price_change), _div(cv.revenue[p.name], cr.total_revenue), p.category], [None, CR, INT, PCT])
     s.row(["TOTAL REVENUE", cr.total_revenue, cr.total_revenue * CRORE / sa, 1.0], [None, CR, INT, PCT], bold=True, fill=TOT)
     s.gap(); s.section("B. COST STATEMENT", 5); s.header(["Cost head", "₹ Crore", "₹ / sq ft", "% of revenue", "Applicable"])
     for c_ in project.costs:
         a = cr.amounts[c_.key]
         s.row([c_.name, a, a * CRORE / sa, a / cr.total_revenue if cr.total_revenue else 0, "Yes" if c_.applicable else "No"], [None, CR, INT, '0.00%'])
-    s.row(["TOTAL COST", cr.total_cost, cr.total_cost * CRORE / sa, cr.total_cost / cr.total_revenue], [None, CR, INT, PCT], bold=True, fill=TOT)
+    s.row(["TOTAL COST", cr.total_cost, cr.total_cost * CRORE / sa, _div(cr.total_cost, cr.total_revenue)], [None, CR, INT, PCT], bold=True, fill=TOT)
     s.gap(); s.section("C. PROFIT & LOSS", 5); s.header(["", "₹ Crore", "₹ / sq ft", "% of revenue"])
     for lab, v in [("Revenue", pnl["revenue"]), ("Total cost", pnl["total_cost"]), ("EBITDA", pnl["ebitda"]), ("Tax", pnl["tax"]), ("PAT", pnl["pat"]),
                    ("Developer's revenue share", pnl["developer_revenue"]), ("Developer's cost (excl. landowner share)", pnl["developer_cost"])]:
@@ -281,7 +285,7 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
             s.row([x["scenario"], x["gdv"], x["ebitda"], x["pat"], x["developer_irr"], x["developer_npv"], x["peak"], f"Q{x['payback_q']}" if x["payback_q"] else "never"],
                   [None, CR, CR, CR, PCT, CR, CR])
         names = {"price": ("Sales price shock", '+0%;-0%;0%'), "cost": ("Construction cost shock", '+0%;-0%;0%'),
-                 "speed": ("Sales period multiplier", '0.00"x"'), "delay": ("Extra delay (quarters)", '"+"0" Q"')}
+                 "speed": ("Sales period change", '+0%;-0%;0%'), "delay": ("Extra delay (quarters)", '"+"0" Q"')}
         for lv, rows in stress["one_way"].items():
             s.gap(); s.section(f"ONE-WAY: {names[lv][0].upper()}", 8)
             s.header([names[lv][0], "Developer IRR", "Dev NPV ₹Cr", "PAT ₹Cr", "EBITDA ₹Cr", "Peak ₹Cr", "Payback"])
@@ -291,7 +295,7 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
         for key, title, rows_, cols_, rf, cf_, vf in [
                 ("irr_grid", "DEVELOPER IRR – construction cost (down) × price (across)", [0, .05, .1, .15, .2], [-.1, -.05, 0, .05, .1], '+0%;-0%;0%', '+0%;-0%;0%', PCT),
                 ("pat_grid", "PAT ₹Cr – construction cost (down) × price (across)", [0, .05, .1, .15, .2], [-.1, -.05, 0, .05, .1], '+0%;-0%;0%', '+0%;-0%;0%', CR),
-                ("peak_grid", "PEAK INVESTMENT ₹Cr – sales period (down) × delay (across)", [.75, 1, 1.25, 1.5, 2], [0, 1, 2, 4], '0.00"x"', '"+"0" Q"', CR)]:
+                ("peak_grid", "PEAK INVESTMENT ₹Cr – sales period change (down) × delay (across)", [-.25, 0, .25, .5, 1], [0, 1, 2, 4], '+0%;-0%;0%', '"+"0" Q"', CR)]:
             s.gap(); s.section(title, 8)
             s.row([""] + cols_, [None] + [cf_] * len(cols_), bold=True, fill=HEAD)
             for i, rv in enumerate(rows_): s.row([rv] + list(stress[key][i]), [rf] + [vf] * len(cols_))
@@ -303,7 +307,8 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
             s.row([lab, v if v is not None else "beyond tested range"], [None, '+0.0%;-0.0%'])
         s.gap(); s.section("WHAT MOVES DEVELOPER IRR THE MOST", 8); s.header(["Lever", "Downside case", "IRR", "Upside case", "IRR", "Change (downside)"])
         for x in stress["tornado"]:
-            s.row([x["lever"], x["down_value"], x["down"], x["up_value"], x["up"], x["impact"]], [None, '0.00', PCT, '0.00', PCT, '+0.0%;-0.0%'])
+            f_ = '"+"0" Q"' if x["lever"].startswith("Extra delay") else '+0%;-0%;0%'
+            s.row([x["lever"], x["down_value"], x["down"], x["up_value"], x["up"], x["impact"]], [None, f_, PCT, f_, PCT, '+0.0%;-0.0%'])
     else:
         s.note("Stress test not included in this report.")
 
@@ -332,11 +337,11 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
         ch.x_axis.delete = False; ch.y_axis.delete = False
         s.ws.add_chart(ch, f"D{p0 - 1}")
         s.gap(4); s.section("EVERY RUN (inputs drawn and results)", 8)
-        s.header(["Run", "Price shock", "Cost shock", "Sales period ×", "Delay (Q)", "Developer IRR", "Dev NPV ₹Cr", "Peak ₹Cr"])
+        s.header(["Run", "Price shock", "Cost shock", "Sales period change", "Delay (Q)", "Developer IRR", "Dev NPV ₹Cr", "Peak ₹Cr"])
         sm = mc["samples"]
         for i in range(mc["n"]):
             s.row([i + 1, sm["price"][i], sm["cost"][i], sm["speed"][i], int(sm["delay"][i]), mc["irr"][i], mc["npv"][i], mc["peak"][i]],
-                  ['0', PCT, PCT, '0.00', '0', PCT, CR, CR])
+                  ['0', PCT, PCT, PCT, '0', PCT, CR, CR])
     else:
         s.note("Monte Carlo not run before this report was created (run it on the 'S · Stress & Monte Carlo' screen, then download again).")
 
