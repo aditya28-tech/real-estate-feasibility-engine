@@ -4,7 +4,7 @@ engine/stress.py  -  STEP 8: stress testing and Monte Carlo (Excel STRESS sheet,
 Four levers act ON TOP of the active scenario (exactly like the Excel STRESS levers):
     price  : sales price shock      (-0.10 = all prices 10% lower)
     cost   : construction cost shock (+0.10 = construction 10% dearer)
-    speed  : sales period multiplier (1.5 = every product takes 50% longer to sell)
+    speed  : sales period change      (+0.50 = every product takes 50% longer to sell; 0 = no change)
     delay  : extra quarters added to every FIXED launch / construction start (linked products inherit it)
 
 Functions
@@ -23,17 +23,17 @@ import numpy as np
 from .inputs import Project, Scenario
 from .cashflow import run_model
 
-LEVERS = {"price": "Sales price shock", "cost": "Construction cost shock", "speed": "Sales period multiplier", "delay": "Extra delay (quarters)"}
-NEUTRAL = dict(price=0.0, cost=0.0, speed=1.0, delay=0)
+LEVERS = {"price": "Sales price shock", "cost": "Construction cost shock", "speed": "Sales period change", "delay": "Extra delay (quarters)"}
+NEUTRAL = dict(price=0.0, cost=0.0, speed=0.0, delay=0)          # every lever at 0 = no stress
 
 
-def stressed(project: Project, price=0.0, cost=0.0, speed=1.0, delay=0, scenario: str | None = None) -> Project:
+def stressed(project: Project, price=0.0, cost=0.0, speed=0.0, delay=0, scenario: str | None = None) -> Project:
     """Copy of the project whose active scenario is combined with the levers (same maths as Excel)."""
     p = copy.deepcopy(project)
     if scenario:
         p.info.scenario = scenario
     s = p.scenario()
-    combined = Scenario(f"{s.name} (stressed)", s.sales_period_mult * speed, (1 + s.price_change) * (1 + price) - 1,
+    combined = Scenario(f"{s.name} (stressed)", (1 + s.sales_period_change) * (1 + speed) - 1, (1 + s.price_change) * (1 + price) - 1,
                         (1 + s.cost_change) * (1 + cost) - 1, int(s.delay_q + delay))
     p.scenarios = [x for x in p.scenarios if x.name != combined.name] + [combined]
     p.info.scenario = combined.name
@@ -56,7 +56,7 @@ def scenario_table(project: Project) -> list:
 
 
 DEFAULT_STEPS = {"price": [-0.15, -0.10, -0.05, 0.0, 0.05, 0.10, 0.15], "cost": [-0.05, 0.0, 0.05, 0.10, 0.15, 0.20],
-                 "speed": [0.75, 1.0, 1.25, 1.5, 2.0], "delay": [0, 1, 2, 3, 4, 6]}
+                 "speed": [-0.25, 0.0, 0.25, 0.50, 1.00], "delay": [0, 1, 2, 3, 4, 6]}
 
 
 def one_way(project: Project, lever: str, values=None) -> list:
@@ -75,7 +75,7 @@ def two_way(project: Project, row_lever: str, row_values, col_lever: str, col_va
 
 def tornado(project: Project, metric="developer_irr", shocks=None) -> list:
     """Downside and upside of each lever on one metric, sorted by size of the downside."""
-    shocks = shocks or {"price": (-0.10, 0.10), "cost": (0.10, -0.05), "speed": (1.5, 0.75), "delay": (2, 0)}
+    shocks = shocks or {"price": (-0.10, 0.10), "cost": (0.10, -0.05), "speed": (0.50, -0.25), "delay": (2, 0)}
     base = outcome(project)[metric]
     rows = []
     for lever, (down, up) in shocks.items():
@@ -120,7 +120,7 @@ def headroom(project: Project) -> dict:
         cost_to_zero_ebitda=base_e / ((base_e - e_c) / 0.20) if base_e != e_c else None,        # exact: linear in construction cost
         price_to_hurdle=_bisect(lambda x: irr_gap(price=x), -0.9, 0.0),
         cost_to_hurdle=_bisect(lambda x: irr_gap(cost=x), 0.0, 5.0),
-        speed_to_hurdle=_bisect(speed_gap, 1.0, 3.0),
+        speed_to_hurdle=_bisect(speed_gap, 0.0, 2.0),
         delay_to_hurdle=delay_q, hurdle=hurdle)
 
 
@@ -130,7 +130,7 @@ class McRanges:
     """Triangular ranges (lowest, most likely, highest) for each lever + probabilities for delay."""
     price: tuple = (-0.15, 0.0, 0.08)
     cost: tuple = (-0.05, 0.03, 0.20)
-    speed: tuple = (0.8, 1.0, 1.8)
+    speed: tuple = (-0.20, 0.0, 0.80)
     delay_probs: dict = field(default_factory=lambda: {0: 0.50, 1: 0.25, 2: 0.15, 3: 0.10})
 
 
