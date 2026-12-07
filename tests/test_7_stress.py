@@ -11,7 +11,7 @@ from conftest import EXCEL_PATH
 
 def test_stressing_never_changes_the_original(project):
     before = to_dict(project)
-    stressed(project, price=-0.2, cost=0.3, speed=2, delay=3)
+    stressed(project, price=-0.2, cost=0.3, speed=1.0, delay=3)
     outcome(project, price=-0.1)
     assert to_dict(project) == before
 
@@ -24,7 +24,7 @@ def test_neutral_levers_give_the_base_case(project, base):
 # golden values from the Excel STRESS sheet
 @pytest.mark.parametrize("lever, value, irr, peak, payback", [
     ("price", -0.15, 0.7309871, 33.8055449, 10), ("price", -0.10, 0.8615225333012542, 33.9661, 8), ("price", 0.15, 1.4224, 34.7691, 8),
-    ("cost", 0.20, 0.7795, 34.2873, 10), ("speed", 2.0, 0.5062, 35.3701, 16), ("delay", 6, 0.5175, 40.9584, 14)])
+    ("cost", 0.20, 0.7795, 34.2873, 10), ("speed", 1.0, 0.5062, 35.3701, 16), ("delay", 6, 0.5175, 40.9584, 14)])
 def test_one_way_matches_excel(project, lever, value, irr, peak, payback):
     o = outcome(project, **{lever: value})
     assert abs(o["developer_irr"] - irr) < 1e-4 and abs(o["peak"] - peak) < 1e-4 and o["payback_q"] == payback
@@ -58,14 +58,14 @@ def test_monte_carlo_is_reproducible_and_sensible(project):
 
 
 def test_monte_carlo_with_no_uncertainty_equals_base(project, base):
-    r = McRanges((0, 0, 0), (0, 0, 0), (1, 1, 1), {0: 1.0})
+    r = McRanges((0, 0, 0), (0, 0, 0), (0, 0, 0), {0: 1.0})
     mc = monte_carlo(project, r, n=10)
     assert np.allclose(mc["irr"], base["cashflow"].metrics["developer_irr"])
 
 
 def test_harsher_ranges_lower_the_probability(project):
     soft = monte_carlo(project, n=80, seed=1)
-    harsh = monte_carlo(project, McRanges((-0.45, -0.30, -0.15), (0.20, 0.35, 0.50), (1.5, 2.0, 2.5), {2: 0.5, 3: 0.5}), n=80, seed=1)
+    harsh = monte_carlo(project, McRanges((-0.45, -0.30, -0.15), (0.20, 0.35, 0.50), (0.5, 1.0, 1.5), {2: 0.5, 3: 0.5}), n=80, seed=1)
     assert harsh["irr_p50"] < soft["irr_p50"] and harsh["p_irr_above_hurdle"] <= soft["p_irr_above_hurdle"]
 
 
