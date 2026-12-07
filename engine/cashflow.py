@@ -198,5 +198,5 @@ def run_model(project: Project) -> dict:
     co = build_collections(project, tl, cv)
     cr = build_costs(project, cv)
     cf = build_cashflow(project, tl, cv, co, cr)
-    problems = validate(project) + tl.errors + cv.checks + co.checks + cr.checks + cf.checks
+    problems = validate(project, cr) + tl.errors + cv.checks + co.checks + cr.checks + cf.checks
     return dict(timeline=tl, curves=cv, collections=co, costs=cr, cashflow=cf, problems=problems)
