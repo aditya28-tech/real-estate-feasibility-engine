@@ -5,11 +5,16 @@ Bookings  ->  payment-plan (CLP) milestones  ->  cash actually received.
 
 Rules (same as Excel):
   * Bookings in quarter t = product revenue x sales % in t.
-  * Booking-linked milestone ("Booking + k quarters"): every buyer pays it k quarters after booking.
-  * Construction-linked milestone ("Construction x% complete"): it falls due in the first quarter Q in which
-    the product's cumulative construction progress reaches x%.
-        - buyers who booked early enough pay it in quarter Q;
-        - later buyers have missed it, so they pay it as a CATCH-UP, `catch_up_lag` quarters after booking.
+  * BOOKING-LINKED milestones (Booking + days / months / quarters): every buyer pays it k quarters after
+    booking. Days and months are turned into quarters and rounded (bookings assumed mid-quarter):
+    k = round(days / 91.3125), k = round(months / 3).
+  * TIME-FIXED milestones fall due in one quarter Q for the whole product:
+        Launch / Construction start / Construction end + n  ->  that event's quarter + n
+        Construction % complete x  ->  first quarter in which cumulative construction reaches x (never before start)
+        Fixed quarter (Q no.)      ->  that quarter
+        Fixed date                 ->  the quarter that contains the date
+    - buyers who booked early enough pay it in quarter Q;
+    - later buyers have missed it, so they pay it as a CATCH-UP, `catch_up_lag` quarters after booking.
     Formula for quarter t:  t < Q -> 0 ;  t = Q -> pct x (all bookings up to t - lag) ;  t > Q -> pct x bookings(t - lag)
   * JV: the landowner gets his revenue share of every rupee collected.
 """
@@ -17,9 +22,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import math
+from datetime import date
+
 import numpy as np
 
-from .inputs import Project, HORIZON_Q
+from .inputs import Project, HORIZON_Q, DAYS_PER_QUARTER, BOOKING_TRIGGERS
 from .timeline import Timeline
 from .curves import Curves
 
@@ -34,8 +42,9 @@ class MilestoneDue:
     trigger: str
     value: float
     pct: float
-    due_q: int | None          # construction-linked: quarter it falls due (None for booking-linked)
+    due_q: int | None          # time-fixed: quarter it falls due (None for booking-linked)
     text: str                  # plain English
+    lag: int | None = None     # booking-linked: quarters after booking
 
 
 @dataclass
@@ -69,6 +78,45 @@ def trigger_quarter(cons_cum: np.ndarray, x: float, cons_start: int) -> int:
     return max(q, cons_start)
 
 
+def _round_half_up(x: float) -> int:
+    """Excel ROUND(x, 0) for x >= 0 (Python's round() would round 0.5 to the even number)."""
+    return int(math.floor(x + 0.5))
+
+
+def booking_lag(m) -> int | None:
+    """Quarters after booking for a booking-linked milestone (None for time-fixed ones)."""
+    if m.trigger == "Booking + quarters": return int(m.value)
+    if m.trigger == "Booking + months":   return _round_half_up(m.value / 3)
+    if m.trigger == "Booking + days":     return _round_half_up(m.value / DAYS_PER_QUARTER)
+    return None
+
+
+def due_quarter(m, t, cons_cum: np.ndarray, start: date) -> int | None:
+    """Quarter in which a time-fixed milestone falls due for a product with timing t (exact Excel rules)."""
+    tr, v = m.trigger, m.value
+    if tr == "Construction % complete":       return trigger_quarter(cons_cum, v, t.cons_start)
+    if tr == "Construction start + quarters": return max(1, t.cons_start + int(v))
+    if tr == "Construction end + quarters":   return max(1, t.cons_end + int(v))
+    if tr == "Launch + quarters":             return max(1, t.launch + int(v))
+    if tr == "Fixed quarter (Q no.)":         return max(1, int(v))
+    if tr == "Fixed date":
+        d = date.fromisoformat(str(m.due_date))
+        return max(1, 1 + math.ceil(((d.year - start.year) * 12 + d.month - start.month) / 3))
+    return None
+
+
+def milestone_text(m, lag, Q) -> str:
+    if lag is not None:
+        base = "in the booking quarter" if lag == 0 else f"{lag} qtr(s) after booking"
+        unit = {"Booking + days": f" ({m.value:g} days)", "Booking + months": f" ({m.value:g} months)"}.get(m.trigger, "")
+        return base + unit
+    if Q is None: return "CHECK the trigger value"
+    if Q > HORIZON_Q: return "NOT REACHED in model"
+    extra = {"Construction % complete": f" (construction {m.value:.0%})",
+             "Fixed date": f" ({date.fromisoformat(str(m.due_date)):%d-%b-%Y})" if m.trigger == "Fixed date" else ""}.get(m.trigger, "")
+    return f"due in Q{Q}{extra}"
+
+
 def build_collections(project: Project, tl: Timeline, cv: Curves) -> Collections:
     co = Collections()
     lag = project.catch_up_lag
@@ -81,20 +129,23 @@ def build_collections(project: Project, tl: Timeline, cv: Curves) -> Collections
         B_lag, CB_lag = _shift(B, lag), _shift(CB, lag)
         book, cons = np.zeros(HORIZON_Q), np.zeros(HORIZON_Q)
         plan = project.plan(p.clp_plan)
-        for m in plan.milestones:
-            if m.pct == 0:
+        start = tl.end_dates[0]
+        for m in (plan.milestones if plan else []):
+            if not m.pct:
                 continue
-            if m.trigger == "Booking + quarters":
-                book += m.pct * _shift(B, int(m.value))
-                text = "at booking" if m.value == 0 else f"{int(m.value)} qtr(s) after booking"
-                co.schedule.append(MilestoneDue(p.name, plan.name, m.name, m.trigger, m.value, m.pct, None, text))
-            else:
-                Q = trigger_quarter(cv.cons_cum[p.name], m.value, t.cons_start)
+            lag_m = booking_lag(m) if m.trigger in BOOKING_TRIGGERS else None
+            try:
+                Q = None if lag_m is not None else due_quarter(m, t, cv.cons_cum[p.name], start)
+            except (ValueError, TypeError):
+                Q = None
+            if lag_m is not None:
+                book += m.pct * _shift(B, lag_m) if lag_m < HORIZON_Q else 0.0
+            elif Q is not None:
                 cons += m.pct * np.where(qs < Q, 0.0, np.where(qs == Q, CB_lag, B_lag))
-                text = (f"construction {m.value:.0%} reached in Q{Q}" if Q <= HORIZON_Q else "NOT REACHED in model")
-                co.schedule.append(MilestoneDue(p.name, plan.name, m.name, m.trigger, m.value, m.pct, Q, text))
-                if Q > HORIZON_Q:
-                    co.checks.append(f"[Collections] '{p.name}': milestone '{m.name}' is never reached inside the model.")
+            co.schedule.append(MilestoneDue(p.name, plan.name, m.name, m.trigger, m.value, m.pct, Q,
+                                            milestone_text(m, lag_m, Q), lag_m))
+            if lag_m is None and (Q is None or Q > HORIZON_Q):
+                co.checks.append(f"[Collections] '{p.name}': milestone '{m.name}' never falls due inside the model.")
         co.bookings[p.name] = B
         co.booking_linked[p.name] = book
         co.construction_linked[p.name] = cons
@@ -131,16 +182,14 @@ def verify_by_cohorts(project: Project, tl: Timeline, cv: Curves, co: Collection
     lag, worst = project.catch_up_lag, 0.0
     for p in project.active_products():
         t = tl.products[p.name]
-        cash = np.zeros(HORIZON_Q + 60)
+        cash = np.zeros(HORIZON_Q + 200)
         for b in range(1, HORIZON_Q + 1):
             booked = cv.revenue[p.name] * cv.sales_pct[p.name][b - 1]
             if booked == 0:
                 continue
             for m in project.plan(p.clp_plan).milestones:
-                if m.trigger == "Booking + quarters":
-                    due = b + int(m.value)
-                else:
-                    due = max(trigger_quarter(cv.cons_cum[p.name], m.value, t.cons_start), b + lag)
+                k = booking_lag(m)
+                due = b + k if k is not None else max(due_quarter(m, t, cv.cons_cum[p.name], tl.end_dates[0]), b + lag)
                 cash[due] += booked * m.pct
         worst = max(worst, float(np.abs(cash[1:HORIZON_Q + 1] - co.collections[p.name]).max()))
     return worst
