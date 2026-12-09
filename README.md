@@ -48,6 +48,7 @@ The engine turns those rules into quarter-by-quarter numbers, and every row is c
 | **7 · Payment plans** | Fully custom plans with 9 trigger types, ready-made templates, and an interactive "buyer's payment journey" chart |
 | **✅ Checks & summary** | Every open check in plain English, grouped by step, with a "Fix →" button |
 | **Sidebar** | Setup progress, live mini-KPIs, save / open a project file, and a one-click **Excel report** (8 sheets) |
+| **Live scoreboard** | On every input step: GDV, EBITDA margin, IRR, NPV and peak funding. Each number rolls from its previous value to the new one, with a change badge, a target bar and mini charts of collections and the funding curve |
 
 ### Sample results (Project Aurora, base case, JV deal)
 
@@ -138,7 +139,7 @@ streamlit run app.py
 
 ```
 app.py              the Streamlit app (start page, input screens, sidebar, navigation)
-ui.py               look & feel: theme, live scoreboard, setup tracker, verdict, gauges
+ui.py               design system: theme CSS, animated numbers, live scoreboard, KPI cards, verdict, chart theme
 dashboard.py        dashboard screen and charts
 stress_view.py      stress testing and Monte Carlo screen
 engine/             the calculation engine (no screens, fully testable)
