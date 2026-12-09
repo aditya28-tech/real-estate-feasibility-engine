@@ -93,7 +93,7 @@ class ProjectInfo:                                   # INPUTS Section 1
     name: str
     location: str
     project_type: str
-    start_date: Optional[date]                       # must be a quarter-end date (= Q1); None = not entered yet
+    start_date: Optional[date]                       # any date; Q1 = the calendar quarter it falls in; None = not entered yet
     deal_type: str
     entity: str
     scenario: str
@@ -371,9 +371,9 @@ def check_inputs(project: Project, costs=None) -> list:
 
     # Section 1 - project
     if i.start_date is None:
-        err("Project", "Enter the project start date (a quarter end: 31-Mar, 30-Jun, 30-Sep or 31-Dec).", "start_date")
-    elif not _is_quarter_end(i.start_date):
-        err("Project", f"Start date {i.start_date} is not a quarter-end date (31-Mar, 30-Jun, 30-Sep, 31-Dec).", "start_date")
+        err("Project", "Enter the project start date (any date – Q1 is the calendar quarter it falls in).", "start_date")
+    elif i.start_date < date(2000, 1, 1):
+        err("Project", f"Start date {i.start_date} looks wrong – enter a date from 2000 onwards.", "start_date")
     for val, allowed, label in [(i.project_type, PROJECT_TYPES, "Project type"), (i.deal_type, DEAL_TYPES, "Deal type"),
                                 (i.entity, ENTITIES, "Taxable entity")]:
         if val not in allowed: err("Project", f"Pick the {label.lower()} ({' / '.join(allowed)}).", label)
