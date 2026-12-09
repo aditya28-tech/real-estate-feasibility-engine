@@ -210,6 +210,11 @@ h1, h2, h3, h4 { letter-spacing:-.015em; color:var(--ink); }
 .step-row.done .s { color:var(--tealD); font-weight:700; }
 .step-row.err .s { color:#B42318; font-weight:700; }
 
+/* ---------- small inline note (e.g. which quarter is Q1) */
+.qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
+         color:#0F5F56; background:linear-gradient(90deg, #E6FAF6, #F3F8FF); border:1px solid #CDEFE8; animation:rise .4s var(--ease) both; }
+.qnote .ms { color:var(--tealD); font-size:18px; }
+
 /* ---------- empty state */
 .empty { text-align:center; padding:40px 24px; border:1.5px dashed #CBD5E1; border-radius:20px; color:var(--slate);
          background:linear-gradient(180deg, #FFFFFF, #F7F9FC); animation:rise .5s var(--ease) both; }
@@ -596,6 +601,32 @@ def kpi_card_html(c, i=0, meter=None):
 def kpi_grid_html(cards, meters=None) -> str:
     meters = meters or {}
     return "<div class='kgrid'>" + "".join(kpi_card_html(c, i, meters.get(c["label"])) for i, c in enumerate(cards)) + "</div>"
+
+
+def benchmark_grid_html(rows) -> str:
+    """rows: (label, value, target, unit '%' or 'x'). One card per benchmark: value, target, gap and a target bar."""
+    cards = []
+    for i, (lab, v, bm, u) in enumerate(rows):
+        f = (lambda x: fmt_pct(x)) if u == "%" else (lambda x: "–" if x is None else f"{x:.2f}x")
+        if v is None:
+            gap = "<span class='d flat'>● not defined</span>"
+        elif u == "%":
+            dv = (v - bm) * 100
+            gap = f"<span class='d {'up' if v > bm else 'down'}'>{'▲' if dv >= 0 else '▼'} {dv:+.1f} pts</span>"
+        else:
+            gap = f"<span class='d {'up' if v > bm else 'down'}'>{'▲' if v >= bm else '▼'} {v - bm:+.2f}x</span>"
+        status = "good" if (v is not None and v > bm) else "review"
+        col, soft, _ = STATUS[status]
+        word = "Beats target" if status == "good" else "Below target"
+        d = i * 0.05
+        tgt = f"{bm:.0%}" if u == "%" else f"{bm:.1f}x"
+        cards.append(
+            f"<div class='kcard' style='--c:{col};--cb:{soft};animation-delay:{d:.2f}s'>"
+            f"<div class='top'><div class='lab'>{lab}</div><span class='tag'><i></i>{word}</span></div>"
+            f"<div class='val'>{count_html(f(v), delay=d)}</div>"
+            f"<div class='sub' style='display:flex;align-items:center;gap:8px;flex-wrap:wrap'>target {tgt} {gap}</div>"
+            f"{meter_html(v, bm, col, d + 0.15, fmt='{:.0%}' if u == '%' else '{:.1f}x')}</div>")
+    return "<div class='kgrid'>" + "".join(cards) + "</div>"
 
 
 VERDICT_ICON = {"go": "verified", "review": "rule", "nogo": "block", "empty": "hourglass_empty"}
