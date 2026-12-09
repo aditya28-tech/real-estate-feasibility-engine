@@ -16,15 +16,20 @@ from engine.inputs import from_dict
 from engine.stress import (DEFAULT_STEPS, LEVERS, McRanges, headroom, monte_carlo, one_way, outcome, scenario_table,
                            tornado, two_way)
 
-BLUE, GREEN, RED, ORANGE, NAVY = "#5B9BD5", "#70AD47", "#C00000", "#ED7D31", "#1F3864"
+import ui
+
+BLUE, GREEN, RED, ORANGE, NAVY = ui.BLUE, ui.TEAL, ui.RED, ui.CORAL, ui.NAVY
+# diverging scale for the heat maps: soft red -> neutral -> teal (calmer than traffic-light red/yellow/green)
+HEAT = [[0, "#F4B4B6"], [0.5, "#F7F9FC"], [1, "#8FE3D6"]]
 FMT = {"price": "{:+.0%}", "cost": "{:+.0%}", "speed": "{:+.0%}", "delay": "+{:d} Q"}
 SPEED_ROWS = [-0.25, 0.0, 0.25, 0.50, 1.00]
 
 
 def _lay(fig, title, h=340):
-    fig.update_layout(title=dict(text=title, x=0.01, font=dict(size=14)), height=h, margin=dict(l=10, r=10, t=45, b=10),
-                      plot_bgcolor="white", legend=dict(orientation="h", y=-0.2))
-    fig.update_yaxes(gridcolor="#EDEDED")
+    fig.update_layout(title=dict(text=title, x=0.01, font=dict(size=14)), height=h, margin=dict(l=12, r=12, t=50, b=12),
+                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", legend=dict(orientation="h", y=-0.2),
+                      font=dict(family="Manrope, system-ui, sans-serif"))
+    fig.update_yaxes(gridcolor="#EEF2F7")
     return fig
 
 
@@ -44,7 +49,8 @@ def fig_one_way(rows, lever, hurdle):
     x = [FMT[lever].format(int(r["value"]) if lever == "delay" else r["value"]) for r in rows]
     y = [r["developer_irr"] for r in rows]
     f = go.Figure(go.Scatter(x=x, y=y, mode="lines+markers+text", text=[f"{v:.0%}" if v is not None else "n/a" for v in y],
-                             textposition="top center", line=dict(color=NAVY, width=3)))
+                             textposition="top center", line=dict(color=NAVY, width=3, shape="spline", smoothing=0.5),
+                             marker=dict(size=8, color="#FFFFFF", line=dict(color=NAVY, width=2.5))))
     f.add_hline(y=hurdle, line_dash="dash", line_color=RED, annotation_text=f"hurdle {hurdle:.0%}")
     f.update_yaxes(tickformat=".0%")
     return _lay(f, LEVERS[lever], 280)
@@ -53,9 +59,9 @@ def fig_one_way(rows, lever, hurdle):
 def fig_tornado(rows):
     labels = [r["lever"] + f"  ({FMT_KEY(r)})" for r in rows]
     f = go.Figure()
-    f.add_bar(y=labels, x=[(r["down"] or 0) - r["base"] for r in rows], orientation="h", name="Downside", marker_color=RED,
+    f.add_bar(y=labels, x=[(r["down"] or 0) - r["base"] for r in rows], orientation="h", name="Downside", marker=dict(color=RED, cornerradius=5),
               text=[f"{r['down']:.0%}" if r["down"] is not None else "n/a" for r in rows], textposition="outside")
-    f.add_bar(y=labels, x=[(r["up"] or 0) - r["base"] for r in rows], orientation="h", name="Upside", marker_color=GREEN,
+    f.add_bar(y=labels, x=[(r["up"] or 0) - r["base"] for r in rows], orientation="h", name="Upside", marker=dict(color=GREEN, cornerradius=5),
               text=[f"{r['up']:.0%}" if r["up"] is not None else "n/a" for r in rows], textposition="outside")
     f.update_layout(barmode="overlay"); f.update_xaxes(tickformat="+.0%", title="change in developer IRR vs base")
     return _lay(f, f"What moves developer IRR the most? (base {rows[0]['base']:.0%})", 320)
@@ -69,7 +75,7 @@ def FMT_KEY(r):
 
 def fig_heat(grid, rows, cols, row_fmt, col_fmt, title, value_fmt, good_high=True, y_title="", x_title=""):
     f = px.imshow(grid, x=[col_fmt.format(c) for c in cols], y=[row_fmt.format(r) for r in rows], aspect="auto",
-                  color_continuous_scale="RdYlGn" if good_high else "RdYlGn_r", text_auto=False)
+                  color_continuous_scale=HEAT if good_high else [[1 - p_, c_] for p_, c_ in HEAT[::-1]], text_auto=False)
     f.update_traces(text=[[value_fmt.format(v) for v in row] for row in grid], texttemplate="%{text}",
                     hovertemplate=f"{y_title} %{{y}} · {x_title} %{{x}}: %{{text}}<extra></extra>")
     f.update_layout(coloraxis_showscale=False); f.update_xaxes(title=x_title, side="top"); f.update_yaxes(title=y_title)
@@ -78,7 +84,8 @@ def fig_heat(grid, rows, cols, row_fmt, col_fmt, title, value_fmt, good_high=Tru
 
 def fig_mc_hist(mc, threshold):
     irr = mc["irr"][~np.isnan(mc["irr"])]
-    f = go.Figure(go.Histogram(x=irr, nbinsx=40, marker_color=BLUE, hovertemplate="IRR %{x:.0%}: %{y} runs<extra></extra>"))
+    f = go.Figure(go.Histogram(x=irr, nbinsx=40, marker=dict(color=NAVY, cornerradius=3), opacity=.85,
+                               hovertemplate="IRR %{x:.0%}: %{y} runs<extra></extra>"))
     for v, lab, col in [(threshold, f"threshold {threshold:.0%}", RED), (mc["irr_p10"], "P10", ORANGE), (mc["irr_p50"], "P50", NAVY),
                         (mc["irr_p90"], "P90", GREEN)]:
         f.add_vline(x=v, line_dash="dash", line_color=col, annotation_text=lab, annotation_position="top")
@@ -89,7 +96,7 @@ def fig_mc_hist(mc, threshold):
 def fig_mc_exceedance(mc, threshold):
     irr = np.sort(mc["irr"][~np.isnan(mc["irr"])])
     prob = 1 - np.arange(len(irr)) / len(irr)
-    f = go.Figure(go.Scatter(x=irr, y=prob, mode="lines", line=dict(color=NAVY, width=3),
+    f = go.Figure(go.Scatter(x=irr, y=prob, mode="lines", line=dict(color=NAVY, width=3), fill="tozeroy", fillcolor="rgba(20,184,166,0.10)",
                              hovertemplate="P(IRR ≥ %{x:.0%}) = %{y:.0%}<extra></extra>"))
     p_thr = float(np.mean(irr >= threshold)) if len(irr) else 0.0
     f.add_vline(x=threshold, line_dash="dash", line_color=RED)
@@ -100,7 +107,8 @@ def fig_mc_exceedance(mc, threshold):
 
 def fig_mc_scatter(mc):
     f = go.Figure(go.Scatter(x=mc["peak"], y=mc["irr"], mode="markers", marker=dict(size=5, color=mc["samples"]["price"],
-                  colorscale="RdYlGn", colorbar=dict(title="price<br>shock", tickformat=".0%"), opacity=0.7),
+                  colorscale=[[0, ui.RED], [0.5, "#CBD5E1"], [1, ui.TEAL]], colorbar=dict(title="price<br>shock", tickformat=".0%",
+                  thickness=10, outlinewidth=0), opacity=0.75),
                   hovertemplate="peak ₹%{x:,.1f} Cr · IRR %{y:.0%}<extra></extra>"))
     f.update_xaxes(title="peak investment (₹ Cr)"); f.update_yaxes(tickformat=".0%", title="developer IRR")
     return _lay(f, "Return vs funding need for every run (colour = price shock)", 360)
@@ -113,7 +121,7 @@ def render_stress(P, fingerprint: str, tables_fn=None):
 
     import ui
     ui.hero("Stress testing & Monte Carlo", "Push the deal until it breaks. Levers act on top of the active scenario, exactly like the "
-            "Excel STRESS sheet – your inputs are never changed.", "Risk lab")
+            "Excel STRESS sheet. Your inputs are never changed.", "Risk lab")
     hurdle = P.finance.benchmarks["developer_irr"]
 
     # ---------- A. live sliders
@@ -128,21 +136,27 @@ def render_stress(P, fingerprint: str, tables_fn=None):
         base, s = outcome(P), outcome(P, price=price, cost=cost, speed=speed, delay=delay)
         if not s["ok"]:
             st.warning("This combination breaks a model check (e.g. the project runs past 40 quarters): " + "; ".join(s["problems"][:2]))
-        m = st.columns(5)
         pct = lambda v: "n/a" if v is None else f"{v:.1%}"
-        dpp = lambda a, b: None if (a is None or b is None) else f"{(a - b) * 100:+.1f} pts"
-        m[0].metric("Developer IRR", pct(s["developer_irr"]), dpp(s["developer_irr"], base["developer_irr"]))
-        m[1].metric("Developer NPV", f"₹{s['developer_npv']:,.1f} Cr", f"{s['developer_npv'] - base['developer_npv']:+,.1f}")
-        m[2].metric("PAT", f"₹{s['pat']:,.1f} Cr", f"{s['pat'] - base['pat']:+,.1f}")
-        m[3].metric("Peak investment", f"₹{s['peak']:,.1f} Cr", f"{s['peak'] - base['peak']:+,.1f}", delta_color="inverse")
-        m[4].metric("Payback", f"Q{s['payback_q']}" if s["payback_q"] else "never",
-                    f"{(s['payback_q'] or 99) - (base['payback_q'] or 99):+d} qtrs" if s["payback_q"] and base["payback_q"] else None, delta_color="inverse")
+        pq = lambda q: f"Q{q}" if q else "never"
+        irr_d = "" if s["developer_irr"] is None or base["developer_irr"] is None else ui._delta_html(s["developer_irr"], base["developer_irr"], "irr")
+        pb_d = ""
+        if s["payback_q"] and base["payback_q"]:
+            dq = s["payback_q"] - base["payback_q"]
+            pb_d = ("<span class='d flat'>● no change</span>" if dq == 0 else
+                    f"<span class='d {'down' if dq > 0 else 'up'}'>{'▲' if dq > 0 else '▼'} {dq:+d} qtrs</span>")
+        st.markdown(ui.whatif_html([
+            ("Developer IRR", pct(s["developer_irr"]), pct(base["developer_irr"]), irr_d),
+            ("Developer NPV", ui.fmt_cr(s["developer_npv"]), ui.fmt_cr(base["developer_npv"]), ui._delta_html(s["developer_npv"], base["developer_npv"], "npv")),
+            ("PAT", ui.fmt_cr(s["pat"]), ui.fmt_cr(base["pat"]), ui._delta_html(s["pat"], base["pat"], "pat")),
+            ("Peak investment", ui.fmt_cr(s["peak"]), ui.fmt_cr(base["peak"]), ui._delta_html(s["peak"], base["peak"], "peak")),
+            ("Payback", pq(s["payback_q"]), pq(base["payback_q"]), pb_d),
+        ]), unsafe_allow_html=True)
         verdict = s["developer_irr"] is not None and s["developer_irr"] >= hurdle
         (st.success if verdict else st.error)(f"Developer IRR {'stays above' if verdict else 'falls below'} the {hurdle:.0%} hurdle in this case.")
         k = 32
         f = go.Figure()
-        f.add_scatter(y=np.cumsum(base["developer_cf"])[:k], x=[f"Q{i}" for i in range(1, k + 1)], name="Base case", line=dict(color="#A5A5A5", width=3))
-        f.add_scatter(y=np.cumsum(s["developer_cf"])[:k], x=[f"Q{i}" for i in range(1, k + 1)], name="Stressed", line=dict(color=RED, width=3))
+        f.add_scatter(y=np.cumsum(base["developer_cf"])[:k], x=[f"Q{i}" for i in range(1, k + 1)], name="Base case", line=dict(color="#94A3B8", width=2.5, dash="dot"))
+        f.add_scatter(y=np.cumsum(s["developer_cf"])[:k], x=[f"Q{i}" for i in range(1, k + 1)], name="Stressed", line=dict(color=RED, width=3), fill="tonexty", fillcolor="rgba(229,72,77,0.08)")
         st.plotly_chart(_lay(f, "Developer cumulative cash (funding curve): base vs stressed (₹ Cr)", 320), width="stretch")
 
     T = cached(fingerprint)
