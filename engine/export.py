@@ -130,7 +130,7 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
     s.section("PROJECT & LAND", 6)
     L = project.land
     for lab, v, f in [("Project name", info.name, None), ("Location", info.location, None), ("Project type", info.project_type, None),
-                      ("Project start (Q1)", info.start_date or "not entered", "dd-mmm-yyyy"), ("Deal type", info.deal_type, None), ("Taxable entity", info.entity, None),
+                      ("Project start date", info.start_date or "not entered", "dd-mmm-yyyy"), ("Deal type", info.deal_type, None), ("Taxable entity", info.entity, None),
                       ("Active scenario", info.scenario, None), ("Land area (sq yd)", L.area_sqyd, INT), ("Market rate (₹/sq yd)", L.market_rate, INT),
                       ("DLC rate (₹/sq m)", L.dlc_rate_sqm, INT), ("Landowner share (JV)", L.lo_share, PCT), ("Stamp duty JV (% of DLC)", L.stamp_duty_jv, '0.00%'),
                       ("Purchase rate – outright (₹/sq yd)", L.purchase_rate, INT), ("Stamp duty – outright", L.stamp_duty_outright, '0.00%'),
