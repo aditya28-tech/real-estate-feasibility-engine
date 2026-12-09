@@ -34,7 +34,7 @@ from dashboard import gantt_figure, render_dashboard
 from stress_view import compute_tables, render_stress
 import ui
 
-st.set_page_config(page_title="Real Estate Feasibility Engine", page_icon="🏗️", layout="wide")
+st.set_page_config(page_title="Real Estate Feasibility Engine", page_icon=":material/domain:", layout="wide")
 ui.inject_css()
 ss = st.session_state
 
@@ -87,6 +87,7 @@ STEPS = ui.setup_progress(P, issues, RES)
 REV = RES["cashflow"].pnl["revenue"] if RES else 0.0
 ALL_OK = bool(RES) and not issues and not EXTRA and REV > 0
 CUR = ui.scoreboard_values(RES)
+EXTRAS = ui.scoreboard_extras(P, RES)
 
 # ---- remember the previous results so every page can show what the last edit changed (+ small celebrations)
 if ss.get("last_fp") != FINGERPRINT:
@@ -95,16 +96,15 @@ if ss.get("last_fp") != FINGERPRINT:
     if ss.get("done_steps") is not None:
         for s in STEPS:
             if s["page"] in done_now - ss.done_steps:
-                st.toast(f"{s['title']} – done!", icon="✅")
+                st.toast(f"{s['title']} – done", icon=":material/check_circle:")
     ss.done_steps = done_now
 if ALL_OK and not ss.get("celebrated"):
-    st.balloons()
-    st.toast("All checks passed – your feasibility is ready!", icon="🎉")
+    st.toast("All checks passed – your feasibility is ready.", icon=":material/verified:")
     ss.celebrated = True
 elif not ALL_OK:
     ss.celebrated = False
 if ss.get("toast_msg"):
-    st.toast(ss.pop("toast_msg"), icon="✨")
+    st.toast(ss.pop("toast_msg"), icon=":material/info:")
 
 
 def issues_for(section: str, item: str | None = None) -> list:
@@ -135,8 +135,7 @@ def pick(container, label, options, current, **kw):
 
 def step_header(page: str, title: str, subtitle: str):
     n = STEP_PAGES.index(page) + 1
-    ui.hero(title, subtitle, f"Step {n} of {len(STEP_PAGES)}")
-    ui.draw_scoreboard(CUR, ss.get("prev_score"))
+    ui.header_with_scoreboard(title, subtitle, f"Step {n} of {len(STEP_PAGES)}", CUR, ss.get("prev_score"), EXTRAS)
 
 
 def step_footer(page: str):
@@ -150,7 +149,7 @@ def step_footer(page: str):
         go_to(nxt)
 
 
-def handle_upload(key: str, label="📂 Open a project file or Excel report"):
+def handle_upload(key: str, label="Open a project file or Excel report"):
     up = st.file_uploader(label, type=["json", "xlsx"], key=key)
     if up is not None and ss.get("loaded_file") != up.file_id:
         try:
@@ -162,22 +161,29 @@ def handle_upload(key: str, label="📂 Open a project file or Excel report"):
             st.error(f"Could not open this file: {exc}")
 
 
+NAV_LABEL = {"🏠 Start": ":material/home: Start", "📊 Dashboard": ":material/space_dashboard: Dashboard",
+             "🧪 Stress & Monte Carlo": ":material/science: Stress & Monte Carlo", "✅ Checks & summary": ":material/fact_check: Checks & summary"}
+
+
 def badge(page: str) -> str:
+    """Navigation label: a clean icon or step number, plus a small status (open checks, done, verdict colour)."""
+    label = NAV_LABEL.get(page, page)
     if page in ui.PAGE_SECTIONS:
         n = sum(1 for i in issues if i.section in ui.PAGE_SECTIONS[page])
         done = next((s["done"] for s in STEPS if s["page"] == page), False)
-        return f"{page}  ⚠️ {n}" if n else (f"{page}  ✔" if done else page)
+        return f"{label}  :orange[● {n}]" if n else (f"{label}  :green[✓]" if done else label)
     if page == "📊 Dashboard" and REV > 0:
-        return f"{page}  {dict(go='🟢', review='🟡', nogo='🔴').get(ui.verdict(P, RES, issues)[0], '⚪')}"
+        code = ui.verdict(P, RES, issues)[0]
+        return f"{label}  " + dict(go=":green[● GO]", review=":orange[● REVIEW]", nogo=":red[● NO-GO]").get(code, ":gray[●]")
     if page == "✅ Checks & summary":
         n = len(issues) + len(EXTRA)
-        return f"{page}  ⚠️ {n}" if n else page
-    return page
+        return f"{label}  :orange[● {n}]" if n else label
+    return label
 
 
 # ============================================================================ sidebar
 with st.sidebar:
-    st.markdown("<div class='brand'>🏗️ Feasibility Engine</div>", unsafe_allow_html=True)
+    st.markdown(ui.brand_html(), unsafe_allow_html=True)
     st.caption(" · ".join(x for x in [P.info.name, P.info.project_type, P.info.deal_type, P.info.scenario] if x) or "Blank template – all inputs at zero")
     req = [s for s in STEPS if s["required"]]
     n_done = sum(s["done"] for s in req)
@@ -188,20 +194,17 @@ with st.sidebar:
 
     st.divider()
     if ALL_OK:
-        st.success("✔ ALL CHECKS PASSED")
+        st.success("All checks passed", icon=":material/verified:")
     elif is_blank(P):
-        st.info("○ Empty template – start with step 1")
+        st.info("Empty template – start with step 1", icon=":material/info:")
     else:
-        st.error(f"✖ {len(issues) + len(EXTRA) or 1} open check(s)")
+        st.error(f"{len(issues) + len(EXTRA) or 1} open check(s)", icon=":material/error:")
     if REV > 0:
-        c1, c2 = st.columns(2)
-        c1.metric("GDV", f"₹{REV:,.0f} Cr")
-        c2.metric("EBITDA", ui.fmt_pct(CUR["margin"]))
-        c1.metric("Dev IRR", ui.fmt_pct(CUR["irr"]))
-        c2.metric("Peak", f"₹{CUR['peak']:,.1f} Cr")
+        st.markdown(ui.side_stats_html([("GDV", f"₹{REV:,.0f} Cr"), ("EBITDA", ui.fmt_pct(CUR["margin"])),
+                                        ("Dev IRR", ui.fmt_pct(CUR["irr"])), ("Peak", f"₹{CUR['peak']:,.1f} Cr")]), unsafe_allow_html=True)
 
     st.divider()
-    with st.expander("📊 Excel report", expanded=False):
+    with st.expander(":material/table_view: Excel report", expanded=False):
         inc_stress = st.checkbox("Include stress tests (+ ~2 s)", value=True, disabled=not ALL_OK)
         mc_now = ss.get("mc")
         mc_ok = bool(mc_now and mc_now["fp"] == FINGERPRINT)
@@ -213,66 +216,63 @@ with st.sidebar:
             ss.report = dict(fp=FINGERPRINT, data=data)
         rep = ss.get("report")
         if rep and rep["fp"] == FINGERPRINT:
-            st.download_button("⬇️ Download Excel report", rep["data"], type="primary", width="stretch",
+            st.download_button(":material/download: Download Excel report", rep["data"], type="primary", width="stretch",
                                file_name=f"{(P.info.name or 'Feasibility').split(' (')[0].replace(' ', '_')}_Feasibility_Report.xlsx",
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         elif rep:
             st.caption("Inputs changed since the last report – build it again.")
-    with st.expander("💾 Save / open", expanded=False):
-        st.download_button("💾 Save project file", json.dumps(to_dict(P), indent=2, ensure_ascii=False),
+    with st.expander(":material/save: Save / open", expanded=False):
+        st.download_button(":material/save: Save project file", json.dumps(to_dict(P), indent=2, ensure_ascii=False),
                            file_name=f"{(P.info.name or 'project').split(' (')[0].replace(' ', '_')}.json",
                            mime="application/json", width="stretch")
-        handle_upload("up_sidebar", "📂 Open project file / report")
+        handle_upload("up_sidebar", "Open project file / report")
     c1, c2 = st.columns(2)
-    if c1.button("✨ Sample", width="stretch", help="Load the dummy sample project (Project Aurora) to explore"):
+    if c1.button(":material/auto_awesome: Sample", width="stretch", help="Load the dummy sample project (Project Aurora) to explore"):
         load(sample_project(), "Sample project loaded – explore, then start your own")
-    if c2.button("🧹 Blank", width="stretch", help="Clear everything back to the zero template"):
+    if c2.button(":material/restart_alt: Blank", width="stretch", help="Clear everything back to the zero template"):
         load(blank_project(), "Blank template – every input is back at zero")
 
 
 # ============================================================================ START page
 if page == "🏠 Start":
     ui.hero("Real estate feasibility, without the rework",
-            "Describe the deal with rules – quarters, curves, payment plans – and the engine builds all 40 quarters, the cash flow, "
-            "IRR, NPV and stress tests by itself. Change one input and everything re-flows.", "Welcome")
+            "Describe the deal with rules (quarters, curves, payment plans) and the engine builds all 40 quarters, the cash flow, "
+            "IRR, NPV and stress tests by itself. Change the plan, not the spreadsheet.", "Welcome")
     if is_blank(P):
         c = st.columns(3)
         with c[0]:
-            st.markdown("<div class='card'><div class='big'>📝</div><h3>Start from zero</h3><p>Every input is 0 or empty. "
-                        "Fill the 8 steps in order – the scoreboard shows the effect of each entry.</p></div>", unsafe_allow_html=True)
+            st.markdown(ui.feature_card_html("edit_note", "Start from zero", "Every input is 0 or empty. Fill the 8 steps in order; "
+                                             "the live scoreboard shows the effect of each entry."), unsafe_allow_html=True)
             if st.button("Start step 1 →", type="primary", width="stretch"):
                 go_to("1 · Project & land")
         with c[1]:
-            st.markdown("<div class='card'><div class='big'>✨</div><h3>Explore the sample</h3><p>Project Aurora – a dummy "
-                        "mixed-use JV deal – fully filled, so you can click around and see every screen working.</p></div>",
-                        unsafe_allow_html=True)
+            st.markdown(ui.feature_card_html("auto_awesome", "Explore the sample", "Project Aurora, a dummy mixed-use JV deal, fully "
+                                             "filled so you can click around and see every screen working."), unsafe_allow_html=True)
             if st.button("Load the sample", width="stretch"):
                 load(sample_project(), "Sample project loaded – explore, then start your own")
         with c[2]:
-            st.markdown("<div class='card'><div class='big'>📂</div><h3>Open a saved deal</h3><p>A project file (.json) saved "
-                        "from this app, or an Excel report it produced.</p></div>", unsafe_allow_html=True)
+            st.markdown(ui.feature_card_html("folder_open", "Open a saved deal", "A project file (.json) saved from this app, "
+                                             "or an Excel report it produced."), unsafe_allow_html=True)
             handle_upload("up_start", "Choose a file")
         st.write("")
     left, right = st.columns([1.3, 1])
     with left:
-        st.markdown("#### 🧭 Your setup")
+        ui.section("Your setup")
         st.markdown(ui.steps_html(STEPS), unsafe_allow_html=True)
     with right:
         nxt = next((s for s in STEPS if s["required"] and not s["done"]), None)
-        st.markdown("#### 👉 Next")
+        ui.section("Next step")
         if nxt:
             extra = f" · {nxt['errors']} check(s) to fix" if nxt["errors"] else ""
-            st.markdown(f"<div class='card'><h3>{nxt['title']}</h3><p>{nxt['need'].capitalize()}{extra}</p></div>",
-                        unsafe_allow_html=True)
-            if st.button(f"Go to {nxt['page']} →", type="primary", width="stretch"):
+            st.markdown(ui.feature_card_html("arrow_forward", nxt["title"], nxt["need"].capitalize() + extra), unsafe_allow_html=True)
+            if st.button(f"Go to {nxt['page']}", type="primary", width="stretch", icon=":material/arrow_forward:"):
                 go_to(nxt["page"])
         else:
             code, label, reason = ui.verdict(P, RES, issues)
-            st.markdown(f"<div class='card'><h3>Everything is filled in</h3><div style='margin:8px 0'>{ui.pill(code, label)}</div>"
-                        f"<p>{reason}</p></div>", unsafe_allow_html=True)
+            st.markdown(ui.verdict_html(code, label, reason), unsafe_allow_html=True)
             if st.button("Open the dashboard →", type="primary", width="stretch"):
                 go_to("📊 Dashboard")
-        st.markdown("#### ⚙️ How it works")
+        ui.section("How it works")
         st.markdown("1. **Rules, not numbers per quarter** – launch Q3, sell over 8 quarters, S-curve construction.\n"
                     "2. **The engine builds the quarters** – timeline, curves, collections, costs, cash flow.\n"
                     "3. **Read the verdict** – KPIs vs your benchmarks, then stress-test and run Monte Carlo.")
@@ -300,7 +300,7 @@ elif page == "1 · Project & land":
     a, b = st.columns(2, gap="large")
     with a:
         with st.container(border=True):
-            st.markdown("##### 🏷️ Project")
+            st.markdown("##### :material/sell: Project")
             P.info.name = st.text_input("Project name", P.info.name, placeholder="e.g. Project Aurora")
             P.info.location = st.text_input("Location", P.info.location, placeholder="e.g. Sample City, Rajasthan")
             P.info.project_type = pick(st, "Project type", PROJECT_TYPES, P.info.project_type,
@@ -323,7 +323,7 @@ elif page == "1 · Project & land":
             P.info.lifecycle_override_years = ov or None
     with b:
         with st.container(border=True):
-            st.markdown("##### 🗺️ Land")
+            st.markdown("##### :material/map: Land")
             L = P.land
             L.area_sqyd = st.number_input("Land area (sq yd)", value=float(L.area_sqyd), min_value=0.0, step=100.0)
             st.caption(f"= **{L.area_sqyd * SQFT_PER_SQYD:,.0f}** sq ft · **{L.area_sqyd / SQYD_PER_ACRE:,.2f}** acres · "
@@ -378,7 +378,7 @@ elif page == "2 · Scenarios":
             s.delay_q = int(n("Delay (quarters)"))
         rerun_after_edit("ed_scen")
     if ALL_OK:
-        st.markdown("##### 🔭 Scenario preview")
+        st.markdown("##### :material/visibility: Scenario preview")
         cols = st.columns(len(P.scenarios))
         for col, s in zip(cols, P.scenarios):
             o = outcome(P, scenario=s.name)
@@ -604,7 +604,7 @@ elif page == "5 · Cost heads":
 elif page == "6 · Calculators":
     step_header(page, "Calculators", "BAR / premium FAR, AIF interest and the early (initial) investment. Each only counts when its cost "
                 "head is switched on (step 5).")
-    t1, t2, t3 = st.tabs(["🏛️ BAR / premium FAR", "🏦 AIF cost", "💼 Initial investment"])
+    t1, t2, t3 = st.tabs([":material/account_balance: BAR / premium FAR", ":material/savings: AIF cost", ":material/work: Initial investment"])
     with t1:
         b = P.bar
         c1, c2 = st.columns(2)
@@ -687,7 +687,7 @@ elif page == "7 · Payment plans":
         + [Milestone("Possession", "Construction end + quarters", 1, 0.10)])
     names = [pl.name for pl in P.plans]
 
-    with st.expander("➕ Create a plan" + ("" if names else " – start here"), expanded=not names):
+    with st.expander(":material/add: Create a plan" + ("" if names else " – start here"), expanded=not names):
         c1, c2 = st.columns(2)
         nn = c1.text_input("New plan name", placeholder="e.g. CLP – 12-Floor Tower")
         if c1.button("Create empty plan", disabled=not nn or nn in names):
@@ -769,7 +769,7 @@ elif page == "7 · Payment plans":
 
         # ---- the buyer's payment journey
         if users and plan.milestones and not issues_for("CLP", plan.name):
-            st.markdown("##### 🧾 A buyer's payment journey")
+            st.markdown("##### :material/route: A buyer's payment journey")
             c1, c2 = st.columns([1, 2])
             if ss.get("journey_prod") not in users:
                 ss.pop("journey_prod", None)
@@ -819,7 +819,7 @@ elif page == "8 · Tax & benchmarks":
     c1, c2, c3 = st.columns(3)
     with c1:
         with st.container(border=True):
-            st.markdown("##### 🧾 Tax & discount rate")
+            st.markdown("##### :material/receipt_long: Tax & discount rate")
             f.tax_company = pct_in("Tax rate – Company (%)", f.tax_company, help="Verify with Finance (statutory 115BAA ≈ 25.17%)")
             f.tax_llp = pct_in("Tax rate – LLP (%)", f.tax_llp, help="Verify with Finance (statutory ≈ 34.94%)")
             f.cost_of_equity = pct_in("Cost of equity / discount rate (%)", f.cost_of_equity)
@@ -828,17 +828,17 @@ elif page == "8 · Tax & benchmarks":
               "pat_margin": "PAT margin (%)", "ebitda_margin": "EBITDA margin (%)"}
     with c2:
         with st.container(border=True):
-            st.markdown("##### 🎯 Benchmarks (1/2)")
+            st.markdown("##### :material/flag: Benchmarks (1/2)")
             for k in ["project_irr", "developer_irr", "roce"]: f.benchmarks[k] = pct_in(labels[k], f.benchmarks[k], key=f"bm_{k}")
     with c3:
         with st.container(border=True):
-            st.markdown("##### 🎯 Benchmarks (2/2)")
+            st.markdown("##### :material/flag: Benchmarks (2/2)")
             for k in ["cagr", "pat_margin", "ebitda_margin"]: f.benchmarks[k] = pct_in(labels[k], f.benchmarks[k], key=f"bm_{k}")
             f.benchmarks["equity_multiple"] = st.number_input("Equity multiple (x)", value=float(f.benchmarks["equity_multiple"]),
                                                               min_value=0.0, step=0.1)
     if RES and REV > 0:
         m = RES["cashflow"].metrics
-        st.markdown("##### 📏 Your deal against the benchmarks")
+        st.markdown("##### :material/straighten: Your deal against the benchmarks")
         rows = [("Developer IRR", m["developer_irr"], f.benchmarks["developer_irr"], "%"), ("Project IRR", m["project_irr"], f.benchmarks["project_irr"], "%"),
                 ("EBITDA margin", m["ebitda_margin"], f.benchmarks["ebitda_margin"], "%"), ("PAT margin", m["pat_margin"], f.benchmarks["pat_margin"], "%"),
                 ("ROCE", m["roce"], f.benchmarks["roce"], "%"), ("CAGR", m["cagr"], f.benchmarks["cagr"], "%"),
