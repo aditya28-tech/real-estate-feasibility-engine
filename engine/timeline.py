@@ -18,7 +18,7 @@ from .inputs import Project, HORIZON_Q, MANUAL_CURVES
 
 # ------------------------------------------------------------------ calendar helpers
 def quarter_end(start: date, q: int) -> date:
-    """End date of quarter q (q = 1 is the quarter ending on the project start date)."""
+    """End date of quarter q, where `start` is the end date of Q1 (q = 0 gives the day before Q1 begins)."""
     months = start.month - 1 + 3 * (q - 1)
     y, m = start.year + months // 12, months % 12 + 1
     nxt = date(y + (m == 12), m % 12 + 1, 1)          # first day of the following month
@@ -32,8 +32,20 @@ def next_quarter_end(today: date | None = None) -> date:
     return quarter_end(date(t.year, m, 1), 1)          # last day of the quarter's final month
 
 
+def q1_end(d: date) -> date:
+    """Q1 = the calendar quarter the start date falls in, e.g. 15-Aug-2026 -> Q1 = Jul–Sep 2026, ending 30-Sep-2026.
+    Same rule as the Excel helper cell: EOMONTH(start, MOD(3 - MONTH(start), 3))."""
+    m = ((d.month - 1) // 3 + 1) * 3
+    return quarter_end(date(d.year, m, 1), 1)
+
+
 def project_start(project) -> date:
+    """The start date as entered (any date) – or a stand-in while the template is still empty."""
     return project.info.start_date or next_quarter_end()
+
+
+def project_q1_end(project) -> date:
+    return q1_end(project_start(project))
 
 
 def fy_label(d: date) -> str:
@@ -130,7 +142,7 @@ def resolve_products(project: Project) -> tuple[dict, list]:
 
 # ------------------------------------------------------------------ the full timeline
 def build_timeline(project: Project) -> Timeline:
-    start = project_start(project)                  # stand-in date while the template is still empty
+    start = project_q1_end(project)                 # end of Q1 = end of the calendar quarter the start date falls in
     qs = list(range(1, HORIZON_Q + 1))
     ends = [quarter_end(start, q) for q in qs]
     tl = Timeline(quarters=qs, end_dates=ends,
