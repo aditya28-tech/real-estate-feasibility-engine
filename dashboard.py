@@ -15,7 +15,7 @@ import plotly.graph_objects as go
 
 from engine.inputs import CONSTRUCTION_HEADS
 from engine.report import key_metrics_table, kpi_cards, takeaways
-from engine.timeline import quarter_end, project_start
+from engine.timeline import quarter_end, project_q1_end, project_start
 
 import ui
 
@@ -34,7 +34,7 @@ def _layout(fig, title, height=380):
 
 def gantt_figure(project, tl):
     """Selling & construction bars per product on a calendar axis."""
-    start = project_start(project)
+    start = project_q1_end(project)
     rows = []
     for t in tl.products.values():
         rows.append(dict(Product=t.name, Activity="Selling", Start=quarter_end(start, t.launch - 1) + timedelta(days=1), End=quarter_end(start, t.sales_end)))
