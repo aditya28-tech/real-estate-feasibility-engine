@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -28,6 +28,7 @@ from engine.inputs import (
 )
 from engine.cashflow import run_model
 from engine.collections import booking_lag, due_quarter
+from engine.timeline import fy_label, q1_end
 from engine.export import build_excel_report, project_from_excel
 from engine.stress import outcome
 from dashboard import gantt_figure, render_dashboard
@@ -314,8 +315,16 @@ elif page == "1 · Project & land":
             P.info.project_type = pick(st, "Project type", PROJECT_TYPES, P.info.project_type,
                                        help="Only products whose zone belongs to this type are calculated (Mixed = all).") or ""
             show("Project", "Project type")
-            P.info.start_date = st.date_input("Project start = Q1 (quarter-end date)", P.info.start_date, min_value=date(2020, 1, 1),
-                                              max_value=date(2045, 12, 31), format="DD/MM/YYYY")
+            P.info.start_date = st.date_input("Project start date", P.info.start_date, min_value=date(2020, 1, 1),
+                                              max_value=date(2045, 12, 31), format="DD/MM/YYYY",
+                                              help="Any date, e.g. the deal signing date. Q1 is the calendar quarter it falls in, "
+                                                   "so 15-Aug-2026 gives Q1 = Jul–Sep 2026, Q2 = Oct–Dec 2026, and so on.")
+            if P.info.start_date:
+                q1e = q1_end(P.info.start_date)
+                q1s = date(q1e.year, q1e.month - 2, 1)
+                st.markdown(f"<div class='qnote'>{ui.icon('event')}<span>Q1 = <b>{q1s:%d %b} – {q1e:%d %b %Y}</b> · "
+                            f"Q2 starts {q1e + timedelta(days=1):%d %b %Y} · "
+                            f"{fy_label(q1e)}</span></div>", unsafe_allow_html=True)
             show("Project", "start_date")
             c1, c2 = st.columns(2)
             P.info.deal_type = c1.radio("Deal type", DEAL_TYPES, index=DEAL_TYPES.index(P.info.deal_type) if P.info.deal_type in DEAL_TYPES else None,
@@ -851,12 +860,8 @@ elif page == "8 · Tax & benchmarks":
                 ("EBITDA margin", m["ebitda_margin"], f.benchmarks["ebitda_margin"], "%"), ("PAT margin", m["pat_margin"], f.benchmarks["pat_margin"], "%"),
                 ("ROCE", m["roce"], f.benchmarks["roce"], "%"), ("CAGR", m["cagr"], f.benchmarks["cagr"], "%"),
                 ("Equity multiple", m["equity_multiple"], f.benchmarks["equity_multiple"], "x")]
-        cols = st.columns(len(rows))
-        for col, (lab, v, bm, u) in zip(cols, rows):
-            if u == "%":
-                col.metric(lab, ui.fmt_pct(v), None if v is None else f"{(v - bm) * 100:+.1f} pts vs {bm:.0%}")
-            else:
-                col.metric(lab, f"{v:.2f}x", f"{v - bm:+.2f}x vs {bm:.1f}x")
+        st.markdown(ui.benchmark_grid_html(rows), unsafe_allow_html=True)
+        st.caption("On each bar the dark tick is your target; a full bar means twice the target.")
     step_footer(page)
 
 # ============================================================================ checks & summary
