@@ -36,6 +36,8 @@ import ui
 
 st.set_page_config(page_title="Real Estate Feasibility Engine", page_icon=":material/domain:", layout="wide")
 ui.inject_css()
+if st.session_state.pop("reset_fx", False):      # one-shot 'back to zero' animation after the Blank button
+    ui.reset_fx()
 ss = st.session_state
 
 # ============================================================================ state & engine run
@@ -59,11 +61,17 @@ def rerun_after_edit(editor_key: str):
     st.rerun()
 
 
-def load(project, message):
+def load(project, message, reset=False):
+    """Swap in a new project. reset=True (the Blank button) keeps the last results so the scoreboard can roll them
+    down to zero, and plays a short 'back to zero' wipe."""
     ss.project = project
+    keep = ("last_score",) if reset else ()
     for k in ("report", "mc", "celebrated", "done_steps", "last_score", "prev_score", "last_fp"):
-        ss.pop(k, None)
+        if k not in keep:
+            ss.pop(k, None)
     ss.toast_msg = message
+    if reset:
+        ss.reset_fx = True
     st.rerun()
 
 
@@ -230,7 +238,7 @@ with st.sidebar:
     if c1.button(":material/auto_awesome: Sample", width="stretch", help="Load the dummy sample project (Project Aurora) to explore"):
         load(sample_project(), "Sample project loaded – explore, then start your own")
     if c2.button(":material/restart_alt: Blank", width="stretch", help="Clear everything back to the zero template"):
-        load(blank_project(), "Blank template – every input is back at zero")
+        load(blank_project(), "Blank template – every input is back at zero", reset=True)
 
 
 # ============================================================================ START page
