@@ -1,9 +1,19 @@
 [theme]
-primaryColor = "#2E5AAC"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F2F5FA"
-textColor = "#1F2937"
+base = "light"
+primaryColor = "#0D8B7D"
+backgroundColor = "#F6F8FB"
+secondaryBackgroundColor = "#EEF2F7"
+textColor = "#0F172A"
 font = "sans serif"
+baseRadius = "0.7rem"
+borderColor = "#E4E9F1"
+
+[theme.sidebar]
+backgroundColor = "#0B1324"
+secondaryBackgroundColor = "#16264A"
+textColor = "#E2E8F0"
+primaryColor = "#2DD4BF"
+borderColor = "#22345C"
 
 [server]
 headless = true
