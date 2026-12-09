@@ -93,6 +93,7 @@ inputs  ->  timeline  ->  curves  ->  collections  ->  costs  ->  cash flow  -> 
 
 ### A few rules worth knowing
 
+- **Start on any date.** Type the real start date (e.g. the deal signing date). Q1 is the calendar quarter it falls in, so 15-Aug-2026 gives Q1 = Jul–Sep 2026 and Q2 = Oct–Dec 2026. Quarters therefore always line up with financial-year reporting, and Excel and the app use the same rule.
 - **Payment plans with any trigger.** Each milestone uses one of 9 trigger types: *Booking + days / months / quarters* (due that long after each buyer's booking; days and months round to the nearest quarter), *Launch / Construction start / Construction end + quarters*, *Construction % complete* (due in the quarter the product's cumulative construction crosses the %), *Fixed quarter* and *Fixed date*. Buyers who book after a milestone has fallen due pay it as a catch-up shortly after booking.
 - **Landowner (JV) payments.** The advance is paid first. The landowner then receives nothing more until his share of collections exceeds the advance, so the advance is recovered automatically.
 - **No double counting.** Items paid early as part of the initial investment (stamp duty, brokerage, legal, part of BAR) are taken out of their cost head's normal spending curve.
