@@ -29,8 +29,23 @@ def _errors_after(project, change):
     return " | ".join(validate(p))
 
 
-def test_catches_non_quarter_end_start_date(project):
-    assert "quarter-end" in _errors_after(project, lambda p: setattr(p.info, "start_date", date(2027, 7, 15)))
+def test_any_start_date_is_accepted_and_q1_is_its_calendar_quarter(project):
+    from engine.timeline import build_timeline
+    assert "start" not in _errors_after(project, lambda p: setattr(p.info, "start_date", date(2027, 7, 15))).lower()
+    project.info.start_date = date(2027, 7, 15)                     # mid-quarter date
+    tl = build_timeline(project)
+    assert tl.start_dates[0] == date(2027, 7, 1) and tl.end_dates[0] == date(2027, 9, 30)   # Q1 = Jul–Sep 2027
+    assert tl.end_dates[1] == date(2027, 12, 31) and tl.fy[2] == "FY 2027-28" and tl.fy[3] == "FY 2028-29"
+
+
+def test_quarter_end_start_date_keeps_old_behaviour(project):
+    from engine.timeline import build_timeline
+    project.info.start_date = date(2027, 6, 30)
+    assert build_timeline(project).end_dates[0] == date(2027, 6, 30)
+
+
+def test_catches_missing_start_date(project):
+    assert "start date" in _errors_after(project, lambda p: setattr(p.info, "start_date", None))
 
 
 def test_catches_payment_plan_not_100_percent(project):
