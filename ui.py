@@ -246,6 +246,36 @@ div[data-testid="stDataFrame"] { border-radius:14px; overflow:hidden; border:1px
 .stTabs [aria-selected="true"] { background:#fff !important; color:var(--ink) !important; box-shadow:0 1px 3px rgba(15,27,51,.12); }
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display:none; }
 div[data-testid="stToast"] { border-radius:14px; }
+
+/* ---------- sidebar: dark glass panels instead of white cards */
+section[data-testid="stSidebar"] div[data-testid="stExpander"] details {
+    background:linear-gradient(180deg, rgba(30,48,90,.55), rgba(22,38,74,.40)); border:1px solid rgba(94,234,212,.16);
+    box-shadow:none; transition:border-color .2s ease, background .2s ease; }
+section[data-testid="stSidebar"] div[data-testid="stExpander"] details:hover { border-color:rgba(94,234,212,.38); }
+section[data-testid="stSidebar"] div[data-testid="stExpander"] details[open] { background:rgba(22,38,74,.65); }
+section[data-testid="stSidebar"] div[data-testid="stExpander"] summary,
+section[data-testid="stSidebar"] div[data-testid="stExpander"] summary p,
+section[data-testid="stSidebar"] div[data-testid="stExpander"] summary span { color:#E2E8F0 !important; }
+section[data-testid="stSidebar"] div[data-testid="stExpander"] summary [data-testid="stIconMaterial"] { color:#5EEAD4 !important; }
+section[data-testid="stSidebar"] div[data-testid="stExpander"] summary:hover p { color:#FFFFFF !important; }
+
+/* ---------- 'back to zero' wipe (Blank button) */
+@keyframes rz-wipe { 0% { transform:translateX(-105%); } 45% { transform:translateX(0); } 100% { transform:translateX(105%); } }
+@keyframes rz-chip { 0% { opacity:0; transform:translate(-50%, -40%) scale(.92); } 25%, 70% { opacity:1; transform:translate(-50%, -50%) scale(1); }
+                     100% { opacity:0; transform:translate(-50%, -56%) scale(.98); } }
+@keyframes rz-spin { from { transform:rotate(0deg); } to { transform:rotate(-360deg); } }
+@keyframes rz-done { to { visibility:hidden; } }
+.rz { position:fixed; inset:0; z-index:999999; pointer-events:none; overflow:hidden; animation:rz-done 0s linear 1.5s forwards; }
+.rz .wipe { position:absolute; top:0; bottom:0; left:-10%; width:120%; transform:translateX(-105%);
+            background:linear-gradient(90deg, transparent 0%, rgba(11,19,36,.10) 12%, rgba(11,19,36,.72) 40%, rgba(19,35,74,.72) 60%,
+                       rgba(20,184,166,.28) 86%, transparent 100%);
+            animation:rz-wipe .95s cubic-bezier(.65,0,.35,1) both; }
+.rz .chip { position:absolute; left:50%; top:46%; display:flex; align-items:center; gap:10px; padding:12px 20px; border-radius:999px;
+            background:#0B1324; color:#fff; font-weight:800; font-size:1rem; letter-spacing:.01em; border:1px solid rgba(94,234,212,.35);
+            box-shadow:0 18px 40px rgba(11,19,36,.35); animation:rz-chip 1.35s cubic-bezier(.16,1,.3,1) both; }
+.rz .chip .ms { color:#5EEAD4; font-size:22px; animation:rz-spin .9s cubic-bezier(.16,1,.3,1) both; }
+.rz .chip small { color:#94A3B8; font-weight:600; font-size:.8rem; }
+@media (prefers-reduced-motion: reduce) { .rz { display:none; } }
 </style>
 """
 
@@ -638,6 +668,13 @@ def draw_scoreboard(cur: dict, prev: dict | None, extras: dict | None = None):
 def section(title):
     import streamlit as st
     st.markdown(f"<div class='section-k'>{title}</div>", unsafe_allow_html=True)
+
+
+def reset_fx():
+    """A short (~1.4 s) wipe across the screen with a 'Back to zero' chip; the scoreboard rolls its numbers down to 0."""
+    import streamlit as st
+    st.markdown("<div class='rz' aria-hidden='true'><div class='wipe'></div><div class='chip'>" + icon("restart_alt") +
+                "Back to zero <small>every input cleared</small></div></div>", unsafe_allow_html=True)
 
 
 def empty_state(emoji, title, text):
