@@ -231,6 +231,37 @@ def make_memo() -> bytes:
     return build_memo_pdf(P, RES, ui.verdict(P, RES, issues), limit)
 
 
+def offer_card():
+    """'Our offer vs market' in the Land box: the offer in ₹/sq yd and ₹ Cr, its premium to market, and the most the deal can
+    pay at the developer-IRR hurdle (solved on the full model, cached until an input changes)."""
+    import limits_view
+    L, deal = P.land, P.info.deal_type
+    if not (L.area_sqyd > 0 and L.market_rate > 0):
+        return
+    rev = RES["cashflow"].pnl["revenue"] if RES else 0.0
+    if deal == "JV":
+        if rev <= 0:
+            st.caption("Our offer vs market appears once the deal has revenue (products, rates and a payment plan).")
+            return
+        offer_px = L.lo_share * rev * CRORE / L.area_sqyd             # JV land cost = landowner share × revenue
+    else:
+        offer_px = L.purchase_rate
+        if offer_px <= 0:
+            return
+    hurdle = P.finance.benchmarks.get("developer_irr") or 0.0
+    lim_px = lim_share = None
+    if rev > 0 and hurdle > 0:
+        fp = json.dumps(to_dict(P), sort_keys=True, default=str)
+        a, status = limits_view._solve_cached(fp, deal, "developer_irr", "irr", hurdle)
+        if status != "never" and a is not None:
+            if deal == "JV":
+                lim_share, lim_px = a, a * rev * CRORE / L.area_sqyd
+            else:
+                lim_px = a
+    st.markdown(ui.offer_card_html(deal, offer_px, L.market_rate, L.area_sqyd, lim_px, f"Max at {hurdle:.0%} IRR", hurdle,
+                                   L.lo_share if deal == "JV" else None, lim_share), unsafe_allow_html=True)
+
+
 NAV_LABEL = {"🏠 Start": ":material/home: Start", "📊 Dashboard": ":material/space_dashboard: Dashboard",
              "🧪 Stress & Monte Carlo": ":material/science: Stress & Monte Carlo", "✅ Checks & summary": ":material/fact_check: Checks & summary",
              "🎯 Deal limits": ":material/target: Deal limits (max land price)", "⚖️ Compare deals": ":material/compare_arrows: Compare deals"}
@@ -434,14 +465,13 @@ elif page == "1 · Project & land":
                 L.lo_share = pct_in("Landowner revenue share (%)", L.lo_share, container=c1)
                 L.stamp_duty_jv = pct_in("Stamp duty – JV (% of DLC value)", L.stamp_duty_jv, step=0.05, container=c2)
                 show("Land", "lo_share")
-                if RES and REV > 0 and L.area_sqyd and L.market_rate:
-                    lo_px = RES["costs"].land_cost * CRORE / L.area_sqyd
-                    st.metric("Landowner effectively gets", f"₹{lo_px:,.0f} / sq yd", f"{lo_px / L.market_rate - 1:+.1%} vs market rate")
+                offer_card()
             elif P.info.deal_type == "Outright":
                 c1, c2 = st.columns(2)
                 L.purchase_rate = c1.number_input("Purchase rate (₹ / sq yd)", value=float(L.purchase_rate), min_value=0.0, step=500.0)
                 L.stamp_duty_outright = pct_in("Stamp duty – outright (%)", L.stamp_duty_outright, step=0.05, container=c2)
                 show("Land", "purchase_rate")
+                offer_card()
                 c1, c2, c3 = st.columns(3)
                 L.payment_curve = pick(c1, "Land payment curve", LAND_CURVES, L.payment_curve) or ""
                 L.payment_start_q = int(c2.number_input("Start quarter", value=int(L.payment_start_q), min_value=0, max_value=HORIZON_Q))
