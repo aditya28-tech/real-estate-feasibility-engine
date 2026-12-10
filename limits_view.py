@@ -107,7 +107,7 @@ def render(P, RES, REV):
     if RES["problems"]:
         st.warning("Some checks are still open – the limit below is indicative until they are fixed.", icon=":material/warning:")
 
-    fu_on = RES["cashflow"].funding.on
+    fu_on = bool(getattr(RES["cashflow"], "funding", None) and RES["cashflow"].funding.on)
     names = [n for n in METRICS if fu_on or METRICS[n][0] != "equity_irr"]
     bm = P.finance.benchmarks
     c1, c2 = st.columns([1.3, 1])
