@@ -31,3 +31,4 @@ def variant(change):
     p = sample_project()
     change(p)
     return p
+FUNDING_CHECK_PATH = os.path.join(BASE, "data", "Excel_Funding_Check.xlsx")   # sample + 70% escrow + ₹60 Cr loan
