@@ -79,7 +79,7 @@ def takeaways(project: Project, res: dict) -> list:
     else:
         peak_txt += " – most of this peak is the land payment, made before customer collections build up."
     out.append(peak_txt)
-    if cf.funding is not None and cf.funding.on:
+    if getattr(cf, "funding", None) is not None and cf.funding.on:
         fu, parts = project.funding, []
         if fu.escrow_pct:
             parts.append(f"{fu.escrow_pct:.0%} RERA escrow")
