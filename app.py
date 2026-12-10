@@ -33,6 +33,7 @@ from engine.export import build_excel_report, project_from_excel
 from engine.stress import outcome
 from dashboard import gantt_figure, render_dashboard
 from stress_view import compute_tables, render_stress
+import funding_view
 import ui
 
 st.set_page_config(page_title="Real Estate Feasibility Engine", page_icon=":material/domain:", layout="wide")
@@ -47,8 +48,9 @@ if "project" not in ss:
 P = ss.project
 
 PAGES = ["🏠 Start", "📊 Dashboard", "🧪 Stress & Monte Carlo", "1 · Project & land", "2 · Scenarios", "3 · Products",
-         "4 · Product timing", "5 · Cost heads", "6 · Calculators", "7 · Payment plans", "8 · Tax & benchmarks", "✅ Checks & summary"]
-STEP_PAGES = PAGES[3:11]
+         "4 · Product timing", "5 · Cost heads", "6 · Calculators", "7 · Payment plans", "8 · Tax & benchmarks", "9 · Funding",
+         "🎯 Deal limits", "⚖️ Compare deals", "✅ Checks & summary"]
+STEP_PAGES = PAGES[3:12]
 
 
 def go_to(page: str):
@@ -170,8 +172,32 @@ def handle_upload(key: str, label="Open a project file or Excel report"):
             st.error(f"Could not open this file: {exc}")
 
 
+def make_memo() -> bytes:
+    """One-page PDF memo, including the land limit at the developer-IRR hurdle (solved on the live model)."""
+    from engine.memo import build_memo_pdf
+    import limits_view
+    limit = None
+    hurdle = P.finance.benchmarks["developer_irr"]
+    if P.info.deal_type in ("JV", "Outright"):
+        try:
+            a, s_ = limits_view.solve(P, P.info.deal_type, "developer_irr", "irr", hurdle)
+            if s_ == "never":
+                limit = {"text": f"Even with {'a 0% landowner share' if P.info.deal_type == 'JV' else 'free land'} the "
+                                 f"{hurdle:.0%} hurdle is not reached."}
+            elif P.info.deal_type == "JV":
+                limit = {"text": f"At the {hurdle:.0%} hurdle the landowner can receive up to <b>{a:.1%}</b> of revenue "
+                                 f"(today {P.land.lo_share:.1%})."}
+            else:
+                limit = {"text": f"At the {hurdle:.0%} hurdle the land is worth up to <b>₹{a:,.0f} per sq yd</b> "
+                                 f"(₹{a * P.land.area_sqyd / 1e7:,.1f} Cr; today ₹{P.land.purchase_rate:,.0f})."}
+        except Exception:
+            limit = None
+    return build_memo_pdf(P, RES, ui.verdict(P, RES, issues), limit)
+
+
 NAV_LABEL = {"🏠 Start": ":material/home: Start", "📊 Dashboard": ":material/space_dashboard: Dashboard",
-             "🧪 Stress & Monte Carlo": ":material/science: Stress & Monte Carlo", "✅ Checks & summary": ":material/fact_check: Checks & summary"}
+             "🧪 Stress & Monte Carlo": ":material/science: Stress & Monte Carlo", "✅ Checks & summary": ":material/fact_check: Checks & summary",
+             "🎯 Deal limits": ":material/target: Deal limits (max land price)", "⚖️ Compare deals": ":material/compare_arrows: Compare deals"}
 
 
 def badge(page: str) -> str:
@@ -230,6 +256,18 @@ with st.sidebar:
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         elif rep:
             st.caption("Inputs changed since the last report – build it again.")
+    with st.expander(":material/picture_as_pdf: One-page PDF memo", expanded=False):
+        st.caption("Verdict, key numbers, funding, cash curve, land limit and takeaways on one A4 page – ready for management.")
+        if st.button("Build PDF memo", width="stretch", disabled=not (RES and REV > 0)):
+            with st.spinner("Writing the memo…"):
+                ss.memo = dict(fp=FINGERPRINT, data=make_memo())
+        memo = ss.get("memo")
+        if memo and memo["fp"] == FINGERPRINT:
+            st.download_button(":material/download: Download PDF memo", memo["data"], type="primary", width="stretch",
+                               file_name=f"{(P.info.name or 'Feasibility').split(' (')[0].replace(' ', '_')}_Investment_Memo.pdf",
+                               mime="application/pdf")
+        elif memo:
+            st.caption("Inputs changed since the last memo – build it again.")
     with st.expander(":material/save: Save / open", expanded=False):
         st.download_button(":material/save: Save project file", json.dumps(to_dict(P), indent=2, ensure_ascii=False),
                            file_name=f"{(P.info.name or 'project').split(' (')[0].replace(' ', '_')}.json",
@@ -863,6 +901,85 @@ elif page == "8 · Tax & benchmarks":
         st.markdown(ui.benchmark_grid_html(rows), unsafe_allow_html=True)
         st.caption("On each bar the dark tick is your target; a full bar means twice the target.")
     step_footer(page)
+
+# ============================================================================ 9: funding (RERA escrow + construction loan)
+elif page == "9 · Funding":
+    step_header(page, "Funding: RERA escrow & construction loan", "Optional. With everything at 0 there is no escrow and no loan, so "
+                "the results stay as before. Switch either on to see what the developer really has to put in.")
+    fu = P.funding
+    lock_q = RES["cashflow"].funding.lock_q if RES else 0
+    cons_cost = RES["costs"].construction_heads_total if RES else 0.0
+    if st.button("Fill typical values (70% escrow, loan = 50% of construction cost at 11%)", icon=":material/auto_fix_high:",
+                 disabled=cons_cost <= 0, help="A starting point you can change – add products and construction costs first"):
+        fu.escrow_pct, fu.loan_amount, fu.interest_rate, fu.processing_fee, fu.sweep_pct = 0.70, round(cons_cost * 0.5, 1), 0.11, 0.01, 1.0
+        for k in ("fu_escrow", "fu_rate", "fu_fee", "fu_sweep", "fu_loan"):
+            ss.pop(k, None)
+        ss.toast_msg = "Typical funding values filled in – adjust them to your term sheet"
+        st.rerun()
+    c1, c2 = st.columns([1, 2], gap="medium")
+    with c1:
+        with st.container(border=True):
+            st.markdown("##### :material/account_balance: RERA escrow account")
+            fu.escrow_pct = pct_in("Share of customer collections locked (%)", fu.escrow_pct, key="fu_escrow",
+                                   help="RERA requires 70% of money collected from buyers to go into a separate project account. "
+                                        "It can only pay land and construction costs and is released when construction ends.")
+            if fu.escrow_pct > 0:
+                st.markdown(f"<div class='qnote'>{ui.icon('lock')}<span>Locked until <b>Q{lock_q}</b> (last construction quarter); "
+                            f"pays land + construction costs only.</span></div>" if lock_q else
+                            f"<div class='qnote'>{ui.icon('info')}<span>Add products with construction timing to see the lock period.</span></div>",
+                            unsafe_allow_html=True)
+            else:
+                st.caption("0% = no escrow (all collections are free cash).")
+            show("Funding", "escrow")
+    with c2:
+        with st.container(border=True):
+            st.markdown("##### :material/payments: Construction loan")
+            a, b, c = st.columns(3)
+            fu.loan_amount = a.number_input("Loan sanction (₹ Cr)", value=float(fu.loan_amount), min_value=0.0, step=5.0, format="%.2f", key="fu_loan",
+                                            help="Maximum that can be drawn in total. 0 = no loan." +
+                                                 (f" Construction cost is ₹{cons_cost:,.1f} Cr." if cons_cost else ""))
+            fu.interest_rate = pct_in("Interest rate (% p.a.)", fu.interest_rate, key="fu_rate", container=b,
+                                      help="Charged every quarter on the opening balance (rate ÷ 4).")
+            fu.processing_fee = pct_in("Processing fee (% of sanction)", fu.processing_fee, key="fu_fee", container=c, step=0.05,
+                                       help="Paid once, in the first drawdown quarter.")
+            a, b, c, d = st.columns(4)
+            fu.draw_from_q = int(a.number_input("Draw from Q (0 = Q1)", value=int(fu.draw_from_q), min_value=0, max_value=HORIZON_Q, step=1))
+            fu.draw_to_q = int(b.number_input("Draw until Q (0 = construction end)", value=int(fu.draw_to_q), min_value=0,
+                                              max_value=HORIZON_Q, step=1))
+            fu.repay_by_q = int(c.number_input("Repay all by Q (0 = project end)", value=int(fu.repay_by_q), min_value=0,
+                                               max_value=HORIZON_Q, step=1))
+            fu.sweep_pct = pct_in("Cash sweep (%)", fu.sweep_pct, key="fu_sweep", container=d,
+                                  help="Share of each quarter's surplus cash used to repay the loan early. 0 = repay everything at the end.")
+            st.caption("The loan is drawn only when cash is short, inside the draw window and up to the sanction. Interest and fees "
+                       "are finance costs: they reduce taxable profit and PAT.")
+            show("Funding", "loan")
+    for p_ in [p for p in EXTRA if p.startswith("[Funding]")]:
+        st.error(p_.replace("[Funding] ", "").capitalize(), icon="⚠️")
+    if RES and REV > 0 and RES["cashflow"].funding.on:
+        base = funding_view.unfunded(P)
+        ui.section("What funding changes for the developer")
+        st.markdown(ui.whatif_html(funding_view.compare_items(RES, base)), unsafe_allow_html=True)
+        st.caption("Each number rolls from the result without escrow and loan to the result with them.")
+        st.markdown(ui.whatif_html(funding_view.facts_items(RES)), unsafe_allow_html=True)
+        g1, g2 = st.columns(2)
+        g1.plotly_chart(funding_view.cash_figure(RES, base), width="stretch", config={"displayModeBar": False})
+        g2.plotly_chart(funding_view.balance_figure(RES), width="stretch", config={"displayModeBar": False})
+        st.info("The verdict, benchmarks and scoreboard stay on the project basis (developer cash before funding), the usual way to "
+                "judge a deal. The numbers above show the developer's own money after escrow and the loan.", icon=":material/info:")
+    elif RES and REV > 0:
+        ui.empty_state("💳", "No escrow or loan yet", "Type an escrow % or a loan sanction above (or use the typical values button) "
+                       "and this page shows how they change the IRR, the peak cash the developer needs, PAT and the loan balance.")
+    step_footer(page)
+
+# ============================================================================ deal limits (max land price / JV share)
+elif page == "🎯 Deal limits":
+    import limits_view
+    limits_view.render(P, RES, REV)
+
+# ============================================================================ compare deals
+elif page == "⚖️ Compare deals":
+    import compare_view
+    compare_view.render(P, RES, REV, load)
 
 # ============================================================================ checks & summary
 else:
