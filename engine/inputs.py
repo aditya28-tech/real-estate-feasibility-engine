@@ -588,7 +588,7 @@ def sample_project() -> Project:
                Milestone("Flooring & finishing", M, .92, .075), Milestone("Possession", M, 1.0, .10)]),
     ]
     return Project(
-        info=ProjectInfo("Project Aurora (Sample)", "Sample City, Rajasthan", "Mixed Development", date(2027, 6, 30), "JV", "Company", "Base Case"),
+        info=ProjectInfo("Project Aurora (Sample)", "Sample City, Rajasthan", "Mixed Development", date(2027, 4, 1), "JV", "Company", "Base Case"),
         land=Land(area_sqyd=30_000, market_rate=60_000, dlc_rate_sqm=13_000, lo_share=0.32, stamp_duty_jv=0.0275,
                   purchase_rate=60_000, stamp_duty_outright=0.088),
         scenarios=[Scenario("Best Case", -0.25, 0.05, 0.0, 0), Scenario("Base Case", 0.0, 0.0, 0.0, 0), Scenario("Worst Case", 0.5, -0.075, 0.075, 2)],
