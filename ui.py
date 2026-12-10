@@ -226,6 +226,8 @@ table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F
 .qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
          color:#0F5F56; background:linear-gradient(90deg, #E6FAF6, #F3F8FF); border:1px solid #CDEFE8; animation:rise .4s var(--ease) both; }
 .qnote .ms { color:var(--tealD); font-size:18px; }
+.qnote.warn { color:#7A4B00; background:linear-gradient(90deg, #FDF3DC, #FFF9EC); border-color:#F3DDA5; }
+.qnote.warn .ms { color:#B7791F; }
 
 /* ---------- empty state */
 .empty { text-align:center; padding:40px 24px; border:1.5px dashed #CBD5E1; border-radius:20px; color:var(--slate);
