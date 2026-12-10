@@ -33,7 +33,8 @@ def kpi_cards(project: Project, res: dict) -> list:
         dict(label="Total cost", value=_cr(pnl["total_cost"]), sub=f"{pnl['total_cost'] / pnl['revenue']:.1%} of GDV" if pnl["revenue"] else "", status="neutral"),
         dict(label="EBITDA", value=_cr(pnl["ebitda"]), sub=f"{pnl['ebitda_margin']:.1%} margin · target {bm['ebitda_margin']:.0%}",
              status=beats(pnl["ebitda_margin"], bm["ebitda_margin"])),
-        dict(label="PAT", value=_cr(pnl["pat"]), sub=f"{pnl['pat_margin']:.1%} margin · tax {pnl['tax_rate']:.1%}",
+        dict(label="PAT", value=_cr(pnl["pat"]), sub=f"{pnl['pat_margin']:.1%} margin · tax {pnl['tax_rate']:.1%}" +
+             (f" · after {_cr(pnl['finance_cost'])} interest" if pnl.get("finance_cost") else ""),
              status=beats(pnl["pat_margin"], bm["pat_margin"])),
         dict(label="Developer IRR (pre-tax)", value=_pct(m["developer_irr"]), sub=f"target {bm['developer_irr']:.0%} · post-tax ≈ {_pct(m['developer_irr_post_tax'], 0)}",
              status=beats(m["developer_irr"], bm["developer_irr"])),
@@ -78,6 +79,15 @@ def takeaways(project: Project, res: dict) -> list:
     else:
         peak_txt += " – most of this peak is the land payment, made before customer collections build up."
     out.append(peak_txt)
+    if cf.funding is not None and cf.funding.on:
+        fu, parts = project.funding, []
+        if fu.escrow_pct:
+            parts.append(f"{fu.escrow_pct:.0%} RERA escrow")
+        if fu.loan_amount:
+            parts.append(f"a {_cr(fu.loan_amount, 0)} loan at {fu.interest_rate:.1%}")
+        out.append(f"With {' and '.join(parts)}, the developer's own peak cash is {_cr(m['peak_equity'])} and the IRR on that money "
+                   f"is {_pct(m['equity_irr'], 0)}" + (f"; interest and fees of {_cr(m['finance_cost'])} are deducted before tax."
+                                                       if m["finance_cost"] else "."))
     if project.info.deal_type == "JV":
         lo_px = cr.land_cost * CRORE / L.area_sqyd if L.area_sqyd else 0
         uplift = lo_px / L.market_rate - 1 if L.market_rate else 0
