@@ -1044,16 +1044,32 @@ else:
         st.error(f"The engine could not run with these inputs: {ENGINE_ERROR}")
     if RES and REV > 0:
         pnl, m = RES["cashflow"].pnl, RES["cashflow"].metrics
-        st.subheader("Headline results")
-        c = st.columns(4)
-        c[0].metric("GDV", f"₹{pnl['revenue']:,.1f} Cr"); c[1].metric("Total cost", f"₹{pnl['total_cost']:,.1f} Cr")
-        c[2].metric("EBITDA", f"₹{pnl['ebitda']:,.1f} Cr", f"{pnl['ebitda_margin']:.1%} margin", delta_color="off")
-        c[3].metric("PAT", f"₹{pnl['pat']:,.1f} Cr", f"{pnl['pat_margin']:.1%} margin", delta_color="off")
-        c = st.columns(4)
-        c[0].metric("Developer IRR", ui.fmt_pct(m["developer_irr"])); c[1].metric("Developer NPV", f"₹{m['developer_npv']:,.1f} Cr")
-        c[2].metric("Peak investment", f"₹{m['peak_investment']:,.1f} Cr", f"in Q{m['peak_quarter']}" if m["peak_quarter"] else "", delta_color="off")
-        c[3].metric("Payback", f"Q{m['payback_q']}" if m["payback_q"] else "never",
-                    m["payback_date"].strftime("%b %Y") if m["payback_date"] else "", delta_color="off")
+        ui.section("Headline results")
+        bm = P.finance.benchmarks
+        TEAL_S, NAVY_S, CORAL_S, GREEN_S, BLUE_S = "#E6FAF6", "#EEF2FB", "#FFF1E6", "#E3F5EA", "#ECF0FD"
+        irr = m["developer_irr"]
+        st.markdown(ui.headline_html([
+            dict(icon="payments", label="GDV (revenue)", value=f"₹{pnl['revenue']:,.1f} Cr", color="#14B8A6", soft=TEAL_S, dark=True,
+                 pill=f"₹{pnl['revenue'] * 1e7 / (RES['costs'].total_sa or 1):,.0f} / sq ft", note="average realisation"),
+            dict(icon="construction", label="Total cost", value=f"₹{pnl['total_cost']:,.1f} Cr", color=ui.CORAL, soft=CORAL_S,
+                 pill=f"{pnl['total_cost'] / pnl['revenue']:.1%} of GDV", note="incl. land"),
+            dict(icon="trending_up", label="EBITDA", value=f"₹{pnl['ebitda']:,.1f} Cr", color=ui.TEAL_D, soft=TEAL_S,
+                 pill=f"{pnl['ebitda_margin']:.1%} margin", note=f"target {bm['ebitda_margin']:.0%}",
+                 meter=(pnl["ebitda_margin"], bm["ebitda_margin"])),
+            dict(icon="account_balance_wallet", label="PAT", value=f"₹{pnl['pat']:,.1f} Cr", color=ui.GREEN, soft=GREEN_S,
+                 pill=f"{pnl['pat_margin']:.1%} margin", note=f"target {bm['pat_margin']:.0%}", meter=(pnl["pat_margin"], bm["pat_margin"])),
+            dict(icon="speed", label="Developer IRR", value=ui.fmt_pct(irr), color="#14B8A6", soft=TEAL_S, dark=True,
+                 pill=("beats hurdle" if irr is not None and irr > bm["developer_irr"] else "below hurdle"),
+                 note=f"hurdle {bm['developer_irr']:.0%}", meter=(irr, bm["developer_irr"]) if irr is not None else None),
+            dict(icon="savings", label="Developer NPV", value=f"₹{m['developer_npv']:,.1f} Cr", color=ui.BLUE, soft=BLUE_S,
+                 pill="value created" if m["developer_npv"] > 0 else "value lost", note=f"at {P.finance.cost_of_equity:.0%} cost of equity"),
+            dict(icon="account_balance", label="Peak investment", value=f"₹{m['peak_investment']:,.1f} Cr", color=ui.NAVY, soft=NAVY_S,
+                 pill=f"in Q{m['peak_quarter']}" if m["peak_quarter"] else "never negative",
+                 note=f"{m['peak_date']:%b %Y}" if m["peak_date"] else ""),
+            dict(icon="event_available", label="Payback", value=f"Q{m['payback_q']}" if m["payback_q"] else "never", color=ui.BLUE,
+                 soft=BLUE_S, pill=f"{m['payback_date']:%b %Y}" if m["payback_date"] else "not recovered",
+                 note="cash fully back"),
+        ]), unsafe_allow_html=True)
 
 # ============================================================================ keep results in step with the inputs
 # Fields above change the project while this page is drawn; if anything changed, redraw once so every number,
