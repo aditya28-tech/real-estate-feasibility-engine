@@ -120,6 +120,7 @@ def read_excel_cashflow(path: str) -> dict:
         if label == "TOTAL COST (B)": out["pnl"]["total_cost"] = val
         if label == "EBITDA (A − B)": out["pnl"]["ebitda"] = val
         if label == "Tax": out["pnl"]["tax"] = val
+        if label.startswith("Finance cost"): out["pnl"]["finance_cost"] = val
         if label == "PROFIT AFTER TAX (PAT)": out["pnl"]["pat"] = val
         if section == "E" and label[:3].strip().rstrip(".").isdigit():
             out["metrics"][label] = val
@@ -156,4 +157,26 @@ def read_excel_stress(path: str) -> dict:
             out[section] = data
             r = rr; continue
         r += 1
+    return out
+
+
+def read_excel_funding(path: str) -> dict:
+    """FUNDING sheet: quarterly escrow / loan / equity rows and the funding metrics (by label)."""
+    wb = openpyxl.load_workbook(path, data_only=True)
+    ws = wb["FUNDING"]
+    rows = {"Deposit into escrow": "deposit", "Withdrawal to pay those costs": "withdrawal",
+            "Release of the balance at completion": "release", "Escrow balance (closing)": "escrow_balance",
+            "Cash available to developer (after escrow)": "available", "Interest (opening balance": "interest",
+            "Processing fee": "fee", "Drawdown": "draw", "Repayment": "repay", "Closing balance": "closing",
+            "Equity cash flow (pre-tax)": "equity_cf", "Equity cash flow (post-tax": "equity_cf_post_tax"}
+    out = {"rows": {}, "metrics": {}}
+    for r in range(1, ws.max_row + 1):
+        label = ws.cell(r, 2).value
+        if not isinstance(label, str):
+            continue
+        for k, v in rows.items():
+            if r >= 25 and label.strip().startswith(k):        # quarterly rows start at row 25 (inputs above)
+                out["rows"][v] = _row_values(ws, r)
+        if 55 <= r <= 65:
+            out["metrics"][label.strip()] = ws.cell(r, 3).value
     return out
