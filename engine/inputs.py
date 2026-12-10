@@ -232,6 +232,18 @@ class Finance:                                       # INPUTS Section 9
 
 
 @dataclass
+class Funding:                                       # FUNDING sheet inputs – every value 0 = switched off
+    escrow_pct: float = 0.0          # RERA escrow: share of customer collections locked until construction ends (RERA: 70%)
+    loan_amount: float = 0.0         # construction loan sanction, ₹ Cr (0 = no loan)
+    interest_rate: float = 0.0       # % p.a., charged quarterly (rate ÷ 4) on the opening balance
+    processing_fee: float = 0.0      # % of the sanction, paid in the first drawdown quarter
+    draw_from_q: int = 0             # first quarter the loan can be drawn (0 = Q1)
+    draw_to_q: int = 0               # last quarter the loan can be drawn (0 = last construction quarter)
+    repay_by_q: int = 0              # whole balance repaid in this quarter (0 = last project quarter)
+    sweep_pct: float = 0.0           # share of each quarter's surplus cash used to repay early (0 = pay all at the end)
+
+
+@dataclass
 class Project:                                       # the whole INPUTS sheet
     info: ProjectInfo
     land: Land
@@ -244,6 +256,7 @@ class Project:                                       # the whole INPUTS sheet
     catch_up_lag: int
     plans: list
     finance: Finance
+    funding: Funding = field(default_factory=Funding)
 
     # ---------- small helpers used everywhere ----------
     def active_products(self) -> list:
@@ -289,9 +302,10 @@ def from_dict(d: dict) -> Project:
     return Project(                                  # old files may still carry "zones" - they are simply ignored
         info=ProjectInfo(**info), land=Land(**d["land"]),
         scenarios=[_scenario_from_dict(s) for s in d["scenarios"]],
-        products=products, costs=[CostHead(**c) for c in d["costs"]],
+        products=products, costs=[CostHead(**({**c, "name": "Hotel Brand Key fee"} if c.get("key") == "hotel" else c)) for c in d["costs"]],
         bar=BarCalc(**d["bar"]), aif=AifCalc(**d["aif"]), initial=InitialInvestment(**d["initial"]),
-        catch_up_lag=d["catch_up_lag"], plans=plans, finance=Finance(**d["finance"]))
+        catch_up_lag=d["catch_up_lag"], plans=plans, finance=Finance(**d["finance"]),
+        funding=Funding(**d.get("funding", {})))                     # older files have no funding block -> all off
 
 
 def save_project(project: Project, path: str) -> None:
@@ -502,6 +516,13 @@ def check_inputs(project: Project, costs=None) -> list:
     f = project.finance
     if not (0 <= f.tax_company < 1 and 0 <= f.tax_llp < 1 and f.cost_of_equity >= 0):
         err("Finance", "Tax rates must be 0%-99.9% and cost of equity >= 0.", "finance")
+
+    # FUNDING sheet - same wording as engine/funding.py, so each problem is listed only once
+    fu = project.funding
+    if not (0 <= fu.escrow_pct <= 1): err("Funding", "RERA escrow % must be between 0% and 100%.", "escrow")
+    if fu.loan_amount < 0 or fu.interest_rate < 0 or fu.processing_fee < 0:
+        err("Funding", "loan amount, interest rate and fee cannot be negative.", "loan")
+    if not (0 <= fu.sweep_pct <= 1): err("Funding", "cash sweep must be between 0% and 100%.", "loan")
     return errors
 
 
@@ -536,7 +557,7 @@ def sample_project() -> Project:
         C("ews", "EWS / LIG @ Rs/Sq Ft (Builtup)", rate1=400, rate2=0.05, curve="Follow Construction"),
         C("cont", "Contingency @ %", rate1=0.0, rate2="Construction cost", curve="Follow Construction"),
         C("edc", "External Development & Landscaping", rate1=0.0, rate2="Rs/sq ft (total saleable area)", curve="Follow Construction"),
-        C("hotel", "Hotel Brand Key fee Rs 50K per Key for smaller brand", rate1=50_000, rate2=0, curve="Follow Construction"),
+        C("hotel", "Hotel Brand Key fee", rate1=50_000, rate2=0, curve="Follow Construction"),
         C("furn", "Furnishing Cost for Studios", rate1=500, applicable=False, curve="Follow Construction"),
         C("gst", "GST cost in case of commercial/Plotting development", rate1=0.18, rate2=0.20, applicable=False, curve="At Project End"),
         C("aif", "AIF Cost", applicable=False, curve="Follow Project Life"),
@@ -605,7 +626,7 @@ def blank_project() -> Project:
                 C("ews", "EWS / LIG @ Rs/Sq Ft (Builtup)", rate1=0.0, rate2=0.0, applicable=False, curve=""),
                 C("cont", "Contingency @ %", rate1=0.0, rate2="", applicable=False, curve=""),
                 C("edc", "External Development & Landscaping", rate1=0.0, rate2="", applicable=False, curve=""),
-                C("hotel", "Hotel Brand Key fee Rs 50K per Key for smaller brand", rate1=0.0, rate2=0.0, applicable=False, curve=""),
+                C("hotel", "Hotel Brand Key fee", rate1=0.0, rate2=0.0, applicable=False, curve=""),
                 C("furn", "Furnishing Cost for Studios", rate1=0.0, applicable=False, curve=""),
                 C("gst", "GST cost in case of commercial/Plotting development", rate1=0.0, rate2=0.0, applicable=False, curve=""),
                 C("aif", "AIF Cost", applicable=False, curve=""),
