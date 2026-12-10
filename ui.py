@@ -222,6 +222,55 @@ table.cmp td .v { font-weight:800; color:var(--ink); margin-right:8px; white-spa
 table.cmp td.win { background:linear-gradient(90deg, #E9F8F4, #F7FDFB); box-shadow:inset 3px 0 0 var(--teal); }
 table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F7FC; }
 
+/* ---------- deal score ring card */
+.scorecard { --c:var(--green); --cb:#E3F5EA; position:relative; background:#fff; border:1px solid var(--line); border-radius:18px;
+             padding:18px 20px 16px; box-shadow:var(--shadow); animation:rise .5s var(--ease) .1s both; min-height:348px;
+             display:flex; flex-direction:column; align-items:center; overflow:hidden; }
+.scorecard.mid { --c:var(--amber); --cb:#FDF3DC; } .scorecard.low { --c:var(--red); --cb:#FDE8E8; }
+.scorecard::after { content:""; position:absolute; left:-50px; top:-60px; width:180px; height:180px; border-radius:50%;
+                    background:radial-gradient(closest-side, var(--cb), transparent); }
+.scorecard > * { position:relative; z-index:1; }
+.scorecard .k { align-self:stretch; font-size:.7rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.scorecard .ring { position:relative; width:132px; height:132px; margin:8px 0 6px; }
+.scorecard .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+.scorecard .ring circle { fill:none; stroke-width:11; stroke-linecap:round; }
+.scorecard .ring .tr { stroke:#EEF2F7; }
+.scorecard .ring .pr { stroke:var(--c); stroke-dasharray:327; stroke-dashoffset:var(--off); animation:ringfill 1.3s var(--ease) .15s both; }
+@keyframes ringfill { from { stroke-dashoffset:327; } to { stroke-dashoffset:var(--off); } }
+.scorecard .ring .mid { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.scorecard .ring .mid .sc { font-size:2.4rem; font-weight:800; color:var(--ink); line-height:1; letter-spacing:-.03em; }
+.scorecard .ring .mid .of { font-size:.66rem; color:var(--muted); font-weight:800; letter-spacing:.08em; margin-top:4px; }
+.scorecard .say { font-size:.86rem; color:var(--slate); font-weight:600; margin-bottom:10px; text-align:center; }
+.scorecard .say b { color:var(--c); }
+.scorecard .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+.scorecard .chip2 { display:inline-flex; align-items:center; gap:4px; font-size:.68rem; font-weight:800; padding:3px 9px; border-radius:999px;
+                    animation:fade .5s ease both; }
+.scorecard .chip2.ok { color:#0E7A3E; background:#E3F5EA; } .scorecard .chip2.no { color:#A16207; background:#FDF3DC; }
+.verdict { min-height:348px; }
+
+/* ---------- headline result cards (checks & summary) */
+.hlgrid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; margin:6px 0 10px; }
+@media (max-width: 1100px) { .hlgrid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.hl { --c:var(--navy); --cb:#EEF2FB; position:relative; overflow:hidden; border-radius:18px; padding:16px 18px 15px; background:#fff;
+      border:1px solid var(--line); box-shadow:var(--shadow); animation:rise .55s var(--ease) both;
+      transition:transform .2s var(--ease), box-shadow .2s ease, border-color .2s ease; }
+.hl:hover { transform:translateY(-3px); box-shadow:var(--shadow-hi); border-color:color-mix(in srgb, var(--c) 30%, var(--line)); }
+.hl::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 40%, #fff)); }
+.hl .wm { position:absolute; right:-8px; bottom:-16px; font-size:88px; color:var(--c); opacity:.07; }
+.hl .top { display:flex; align-items:center; gap:10px; }
+.hl .ico { width:36px; height:36px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:20px;
+           color:var(--c); background:var(--cb); flex:none; }
+.hl .lab { font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.hl .val { font-size:1.9rem; font-weight:800; color:var(--ink); letter-spacing:-.03em; margin:12px 0 6px; white-space:nowrap; }
+.hl .sub { display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-height:22px; }
+.hl .pill2 { font-size:.72rem; font-weight:800; padding:3px 9px; border-radius:999px; color:var(--c); background:var(--cb); white-space:nowrap; }
+.hl .note { font-size:.74rem; color:var(--muted); }
+.hl .meter { margin-top:10px; }
+.hl.dark { background:linear-gradient(135deg, #0B1324, #16264A); border-color:#16264A; }
+.hl.dark .lab, .hl.dark .note { color:#94A3B8; } .hl.dark .val { color:#fff; } .hl.dark .ico { background:rgba(94,234,212,.14); color:#5EEAD4; }
+.hl.dark .pill2 { background:rgba(94,234,212,.14); color:#5EEAD4; } .hl.dark .wm { color:#5EEAD4; opacity:.08; }
+.hl.dark .meter { background:rgba(255,255,255,.12); } .hl.dark .meter b { background:#fff; }
+
 /* ---------- small inline note (e.g. which quarter is Q1) */
 .qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
          color:#0F5F56; background:linear-gradient(90deg, #E6FAF6, #F3F8FF); border:1px solid #CDEFE8; animation:rise .4s var(--ease) both; }
@@ -526,7 +575,7 @@ def plotly_theme():
         return False
 
 
-def gauge_figure(irr, hurdle, height=250):
+def gauge_figure(irr, hurdle, height=332):
     """Speedometer for developer IRR against the hurdle."""
     import plotly.graph_objects as go
     if irr is None:                                 # no sign change in the cash flow -> IRR cannot be calculated
@@ -651,6 +700,40 @@ def benchmark_grid_html(rows) -> str:
             f"<div class='sub' style='display:flex;align-items:center;gap:8px;flex-wrap:wrap'>target {tgt} {gap}</div>"
             f"{meter_html(v, bm, col, d + 0.15, fmt='{:.0%}' if u == '%' else '{:.1f}x')}</div>")
     return "<div class='kgrid'>" + "".join(cards) + "</div>"
+
+
+BM_NAMES = {"project_irr": "Project IRR", "developer_irr": "Developer IRR", "equity_multiple": "Equity multiple", "roce": "ROCE",
+            "cagr": "CAGR", "pat_margin": "PAT margin", "ebitda_margin": "EBITDA margin"}
+
+
+def scorecard_html(res) -> str:
+    """Deal score as an animated ring, with a chip per benchmark (✓ beaten / ✗ to review)."""
+    score = deal_score(res)
+    status = res["cashflow"].metrics["status"] if res else {}
+    beaten = sum(1 for v in status.values() if v == "Strong")
+    tone = "" if score >= 85 else ("mid" if score >= 50 else "low")
+    off = 327 * (1 - score / 100)
+    chips = "".join(f"<span class='chip2 {'ok' if v == 'Strong' else 'no'}' style='animation-delay:{0.6 + 0.06 * i:.2f}s'>"
+                    f"{'✓' if v == 'Strong' else '✗'} {BM_NAMES.get(k, k)}</span>" for i, (k, v) in enumerate(status.items()))
+    return (f"<div class='scorecard {tone}'><div class='k'>Deal score</div><div class='ring'><svg viewBox='0 0 120 120'>"
+            f"<circle class='tr' cx='60' cy='60' r='52'/><circle class='pr' cx='60' cy='60' r='52' style='--off:{off:.1f}'/></svg>"
+            f"<div class='mid'><div class='sc'>{count_html(str(score))}</div><div class='of'>OUT OF 100</div></div></div>"
+            f"<div class='say'><b>{beaten} of {len(status)}</b> benchmarks beaten</div><div class='chips'>{chips}</div></div>")
+
+
+def headline_html(cards) -> str:
+    """cards: dict(icon, label, value, pill, note, color, soft, meter=(value, target) or None, dark=False)."""
+    out = []
+    for i, c in enumerate(cards):
+        d = 0.05 * i
+        bar = meter_html(c["meter"][0], c["meter"][1], c["color"], d + 0.2, caption=False) if c.get("meter") else ""
+        pill_ = f"<span class='pill2'>{c['pill']}</span>" if c.get("pill") else ""
+        note = f"<span class='note'>{c['note']}</span>" if c.get("note") else ""
+        out.append(f"<div class='hl{' dark' if c.get('dark') else ''}' style='--c:{c['color']};--cb:{c['soft']};animation-delay:{d:.2f}s'>"
+                   f"<span class='ms wm'>{c['icon']}</span><div class='top'><div class='ico'>{icon(c['icon'])}</div>"
+                   f"<div class='lab'>{c['label']}</div></div><div class='val'>{count_html(c['value'], delay=d)}</div>"
+                   f"<div class='sub'>{pill_}{note}</div>{bar}</div>")
+    return "<div class='hlgrid'>" + "".join(out) + "</div>"
 
 
 VERDICT_ICON = {"go": "verified", "review": "rule", "nogo": "block", "empty": "hourglass_empty"}
