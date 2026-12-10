@@ -147,7 +147,8 @@ def render_dashboard(project, res, issues=()):
                                                           ("EBITDA margin", ui.fmt_pct(pnl["ebitda_margin"]))]), unsafe_allow_html=True)
     c2.plotly_chart(ui.gauge_figure(res["cashflow"].metrics["developer_irr"], project.finance.benchmarks["developer_irr"]),
                     width="stretch", config={"displayModeBar": False})
-    c3.plotly_chart(ui.score_figure(ui.deal_score(res)), width="stretch", config={"displayModeBar": False})
+    with c3:
+        st.markdown(ui.scorecard_html(res), unsafe_allow_html=True)
 
     # ---------- KPI cards
     ui.section("Key numbers")
