@@ -194,7 +194,8 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
         s.row([c_.name, a, a * CRORE / sa, a / cr.total_revenue if cr.total_revenue else 0, "Yes" if c_.applicable else "No"], [None, CR, INT, '0.00%'])
     s.row(["TOTAL COST", cr.total_cost, cr.total_cost * CRORE / sa, _div(cr.total_cost, cr.total_revenue)], [None, CR, INT, PCT], bold=True, fill=TOT)
     s.gap(); s.section("C. PROFIT & LOSS", 5); s.header(["", "₹ Crore", "₹ / sq ft", "% of revenue"])
-    for lab, v in [("Revenue", pnl["revenue"]), ("Total cost", pnl["total_cost"]), ("EBITDA", pnl["ebitda"]), ("Tax", pnl["tax"]), ("PAT", pnl["pat"]),
+    for lab, v in [("Revenue", pnl["revenue"]), ("Total cost", pnl["total_cost"]), ("EBITDA", pnl["ebitda"]),
+                   ("Finance cost (loan interest + fees)", pnl.get("finance_cost", 0.0)), ("Tax", pnl["tax"]), ("PAT", pnl["pat"]),
                    ("Developer's revenue share", pnl["developer_revenue"]), ("Developer's cost (excl. landowner share)", pnl["developer_cost"])]:
         s.row([lab, v, v * CRORE / sa, v / pnl["revenue"] if pnl["revenue"] else 0], [None, CR, INT, PCT], bold=lab in ("EBITDA", "PAT"))
     s.row(["EBITDA margin on developer's share", pnl["ebitda_margin_on_dev_share"]], [None, PCT])
@@ -245,6 +246,41 @@ def build_excel_report(project: Project, res: dict, stress: dict | None = None, 
     bar.legend = None
     s.ws.add_chart(bar, f"A{s.r + 2}")
     s.ws.freeze_panes = "B5"
+
+    # ------------------------------------------------------------------ 4b. Funding (only when escrow or a loan is on)
+    fd = cf.funding
+    if fd is not None and fd.on:
+        f_ = project.funding
+        s = _Sheet(wb, "Funding", (46,) + (12,) * (n_q + 2))
+        s.title("RERA escrow & construction loan (₹ Crore)",
+                f"Escrow {f_.escrow_pct:.0%} of collections, locked until Q{fd.lock_q} · loan ₹{f_.loan_amount:,.1f} Cr at "
+                f"{f_.interest_rate:.2%} p.a., fee {f_.processing_fee:.2%}, drawn Q{fd.draw_from}–Q{fd.draw_to}, repaid by "
+                f"Q{fd.repay_by}, sweep {f_.sweep_pct:.0%}")
+        s.header(["Quarter"] + [f"Q{q}" for q in range(1, n_q + 1)] + ["Total"])
+        s.section("RERA ESCROW ACCOUNT", n_q + 2)
+        qrow("Developer net cash flow (before funding)", cf.developer_cf, True)
+        qrow("   Deposit into escrow", fd.deposit, sign=-1); qrow("   Withdrawal for land + construction", fd.withdrawal)
+        qrow("   Release at completion", fd.release)
+        s.row(["   Escrow balance (closing)"] + list(fd.escrow_balance[:n_q]), [None] + [CR] * n_q)
+        qrow("Cash available after escrow", fd.available, True)
+        s.section("CONSTRUCTION LOAN", n_q + 2)
+        s.row(["   Opening balance"] + list(fd.opening[:n_q]), [None] + [CR] * n_q)
+        qrow("   Interest", fd.interest, sign=-1); qrow("   Processing fee", fd.fee, sign=-1)
+        qrow("   Drawdown", fd.draw); qrow("   Repayment", fd.repay, sign=-1)
+        s.row(["   Closing balance"] + list(fd.closing[:n_q]), [None] + [CR] * n_q, bold=True)
+        s.section("EQUITY (THE DEVELOPER'S OWN MONEY)", n_q + 2)
+        qrow("EQUITY CASH FLOW (pre-tax)", fd.equity_cf, True, TOT)
+        s.row(["Equity cumulative"] + list(np.cumsum(fd.equity_cf)[:n_q]), [None] + [CR] * n_q, bold=True)
+        qrow("Equity cash flow (post-tax, indicative)", cf.equity_cf_post_tax)
+        m_ = cf.metrics
+        s.gap(); s.section("FUNDING METRICS", 3); s.header(["Metric", "Value"])
+        for lab, v, fm in [("Equity IRR (pre-tax)", m_["equity_irr"], PCT), ("Equity IRR (post-tax, indicative)", m_["equity_irr_post_tax"], PCT),
+                           ("Equity NPV @ cost of equity", m_["equity_npv"], CR), ("Peak equity", m_["peak_equity"], CR),
+                           ("Total interest", m_["loan_interest"], CR), ("Processing fees", m_["loan_fees"], CR),
+                           ("Finance cost to the P&L", m_["finance_cost"], CR), ("Total loan drawn", m_["loan_drawn"], CR),
+                           ("Highest loan balance", m_["loan_max_balance"], CR), ("Highest escrow balance", m_["escrow_peak"], CR)]:
+            s.row([lab, "n/a" if v is None else v], [None, fm])
+        s.ws.freeze_panes = "B5"
 
     # ------------------------------------------------------------------ 5. Collections
     s = _Sheet(wb, "Collections", (44,) + (12,) * (n_q + 2))
