@@ -399,6 +399,12 @@ elif page == "1 · Project & land":
                 st.markdown(f"<div class='qnote'>{ui.icon('event')}<span>Q1 = <b>{q1s:%d %b} – {q1e:%d %b %Y}</b> · "
                             f"Q2 starts {q1e + timedelta(days=1):%d %b %Y} · "
                             f"{fy_label(q1e)}</span></div>", unsafe_allow_html=True)
+                left = (q1e - P.info.start_date).days + 1            # days of Q1 left from the start date (inclusive)
+                if left < 46:                                         # less than half of the quarter is left
+                    st.markdown(f"<div class='qnote warn'>{ui.icon('schedule')}<span>Only <b>{left} day{'s' if left != 1 else ''}</b> of Q1 are left after "
+                                f"{P.info.start_date:%d %b}, but the model counts Q1 as a full quarter. If little really happens "
+                                f"before {q1e + timedelta(days=1):%d %b %Y}, set launches and early costs from <b>Q2</b>.</span></div>",
+                                unsafe_allow_html=True)
             show("Project", "start_date")
             c1, c2 = st.columns(2)
             P.info.deal_type = c1.radio("Deal type", DEAL_TYPES, index=DEAL_TYPES.index(P.info.deal_type) if P.info.deal_type in DEAL_TYPES else None,
