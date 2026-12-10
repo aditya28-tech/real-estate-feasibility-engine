@@ -19,11 +19,33 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+
+def _fresh_code():
+    """After an update is pulled into a running server, Python can keep the OLD engine modules in memory (the page
+    reruns, but imported modules do not). If the funding step is missing from what is loaded, reload everything in order."""
+    import importlib, sys
+    ei, ec = sys.modules.get("engine.inputs"), sys.modules.get("engine.cashflow")
+    if (ei is None or hasattr(ei, "Funding")) and (ec is None or hasattr(ec, "build_funding")):
+        return
+    for name in ("engine.inputs", "engine.timeline", "engine.curves", "engine.collections", "engine.costs", "engine.funding",
+                 "engine.cashflow", "engine.report", "engine.stress", "engine.export", "engine.memo", "engine.excel_check",
+                 "ui", "dashboard", "stress_view", "funding_view", "limits_view", "compare_view"):
+        if name in sys.modules:
+            importlib.reload(sys.modules[name])
+        else:
+            try:
+                importlib.import_module(name)
+            except Exception:
+                pass
+
+
+_fresh_code()
+
 from engine.inputs import (
     BAR_AUTHORITIES, BAR_LAND_USES, BASIC_CURVES, BOOKING_TRIGGERS, CATEGORIES, COMPOUNDING, CONS_MODES, CONSTRUCTION_HEADS,
     CONTINGENCY_BASES, COST_CURVES, CRORE, DEAL_TYPES, EDC_BASES, ENTITIES, HORIZON_Q, LAND_CURVES, LAUNCH_MODES, LINK_EVENTS,
     PROJECT_TYPES, SPARE_BASES, SQFT_PER_SQYD, SQYD_PER_ACRE, SQYD_PER_BIGHA, TRIGGER_HELP, TRIGGERS, ZONES,
-    CostHead, ClpPlan, Milestone, Product, Scenario, Timing, blank_product, blank_project, check_inputs, from_dict, is_blank,
+    CostHead, ClpPlan, Funding, Milestone, Product, Project, Scenario, Timing, blank_product, blank_project, check_inputs, from_dict, is_blank,
     milestone_problem, sample_project, to_dict,
 )
 from engine.cashflow import run_model
@@ -45,6 +67,20 @@ ss = st.session_state
 # ============================================================================ state & engine run
 if "project" not in ss:
     ss.project = blank_project()                 # start from zero, like the Excel template
+
+
+def _upgrade(p):
+    """A project created by an older version of the app (still in this browser session) has no funding block, or is an
+    instance of the old class. Rebuild it from its plain data so every new step finds what it needs."""
+    import dataclasses
+    plain = lambda v: dataclasses.asdict(v) if dataclasses.is_dataclass(v) else (
+        [dataclasses.asdict(x) if dataclasses.is_dataclass(x) else x for x in v] if isinstance(v, list) else v)
+    d = {f.name: plain(getattr(p, f.name)) for f in dataclasses.fields(Project) if hasattr(p, f.name)}
+    return from_dict(json.loads(json.dumps(d, default=str)))
+
+
+if type(ss.project) is not Project or not hasattr(ss.project, "funding"):
+    ss.project = _upgrade(ss.project)
 P = ss.project
 
 PAGES = ["🏠 Start", "📊 Dashboard", "🧪 Stress & Monte Carlo", "1 · Project & land", "2 · Scenarios", "3 · Products",
