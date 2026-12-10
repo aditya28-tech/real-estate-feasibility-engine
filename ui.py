@@ -258,14 +258,18 @@ div[data-testid="stExpander"] summary { font-weight:700; }
 div[data-testid="stPlotlyChart"] { background:#fff; border:1px solid var(--line); border-radius:18px; padding:10px 8px 4px; box-shadow:var(--shadow);
                                    animation:rise .55s var(--ease) both; }
 div[data-testid="stDataFrame"] { border-radius:14px; overflow:hidden; border:1px solid var(--line); }
-.stTabs [data-baseweb="tab-list"] { gap:6px; background:#E3EAF6; padding:5px; border-radius:14px; width:fit-content; max-width:100%;
-                                    border:1px solid #CFDAEE; }
-.stTabs [data-baseweb="tab"] { height:38px; padding:0 16px; border-radius:10px; font-weight:700; color:#1E3A6E !important;
-                               background:transparent; transition:background .15s ease, color .15s ease; }
-.stTabs [data-baseweb="tab"] p, .stTabs [data-baseweb="tab"] span { color:inherit !important; }
-.stTabs [data-baseweb="tab"]:hover { background:#D3DEF2; }
-.stTabs [aria-selected="true"] { background:#16264A !important; color:#FFFFFF !important; box-shadow:0 4px 12px rgba(22,38,74,.28); }
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display:none; }
+/* tabs: matched by their accessibility roles, which stay the same across Streamlit versions */
+:is(.stTabs, div[data-testid="stTabs"]) [role="tablist"] { gap:6px; background:#E3EAF6; padding:5px; border-radius:14px;
+        width:fit-content; max-width:100%; border:1px solid #CFDAEE; overflow-x:auto; }
+:is(.stTabs, div[data-testid="stTabs"]) [role="tab"] { height:38px; padding:0 16px !important; margin:0 !important; border-radius:10px;
+        font-weight:700; color:#1E3A6E !important; background:transparent; border:none !important;
+        transition:background .15s ease, color .15s ease; }
+:is(.stTabs, div[data-testid="stTabs"]) [role="tab"] * { color:inherit !important; font-weight:700; }
+:is(.stTabs, div[data-testid="stTabs"]) [role="tab"]:hover { background:#D3DEF2; }
+:is(.stTabs, div[data-testid="stTabs"]) [role="tab"][aria-selected="true"] { background:#16264A !important; color:#FFFFFF !important;
+        box-shadow:0 4px 12px rgba(22,38,74,.28); }
+:is(.stTabs, div[data-testid="stTabs"]) [data-baseweb="tab-highlight"],
+:is(.stTabs, div[data-testid="stTabs"]) [data-baseweb="tab-border"] { display:none !important; }
 div[data-testid="stToast"] { border-radius:14px; }
 
 /* ---------- sidebar: dark glass panels instead of white cards */
