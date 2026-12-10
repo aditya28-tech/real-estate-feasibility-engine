@@ -210,6 +210,18 @@ h1, h2, h3, h4 { letter-spacing:-.015em; color:var(--ink); }
 .step-row.done .s { color:var(--tealD); font-weight:700; }
 .step-row.err .s { color:#B42318; font-weight:700; }
 
+/* ---------- comparison table */
+table.cmp { width:100%; border-collapse:separate; border-spacing:0; background:#fff; border:1px solid var(--line); border-radius:16px;
+            overflow:hidden; box-shadow:var(--shadow); animation:rise .5s var(--ease) both; font-size:.9rem; }
+table.cmp thead th { background:#16264A; color:#fff; font-weight:800; text-align:left; padding:12px 16px; font-size:.82rem; letter-spacing:.02em; }
+table.cmp tbody th { text-align:left; font-weight:700; color:var(--slate); padding:10px 16px; background:#F8FAFD; width:22%; white-space:nowrap; }
+table.cmp td { padding:10px 16px; border-top:1px solid #F0F3F8; }
+table.cmp tbody tr:first-child td, table.cmp tbody tr:first-child th { border-top:none; }
+table.cmp tbody th { border-top:1px solid #F0F3F8; }
+table.cmp td .v { font-weight:800; color:var(--ink); margin-right:8px; white-space:nowrap; }
+table.cmp td.win { background:linear-gradient(90deg, #E9F8F4, #F7FDFB); box-shadow:inset 3px 0 0 var(--teal); }
+table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F7FC; }
+
 /* ---------- small inline note (e.g. which quarter is Q1) */
 .qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
          color:#0F5F56; background:linear-gradient(90deg, #E6FAF6, #F3F8FF); border:1px solid #CDEFE8; animation:rise .4s var(--ease) both; }
@@ -246,9 +258,13 @@ div[data-testid="stExpander"] summary { font-weight:700; }
 div[data-testid="stPlotlyChart"] { background:#fff; border:1px solid var(--line); border-radius:18px; padding:10px 8px 4px; box-shadow:var(--shadow);
                                    animation:rise .55s var(--ease) both; }
 div[data-testid="stDataFrame"] { border-radius:14px; overflow:hidden; border:1px solid var(--line); }
-.stTabs [data-baseweb="tab-list"] { gap:6px; background:#EEF2F7; padding:5px; border-radius:14px; width:fit-content; max-width:100%; }
-.stTabs [data-baseweb="tab"] { height:38px; padding:0 16px; border-radius:10px; font-weight:700; color:var(--slate); background:transparent; }
-.stTabs [aria-selected="true"] { background:#fff !important; color:var(--ink) !important; box-shadow:0 1px 3px rgba(15,27,51,.12); }
+.stTabs [data-baseweb="tab-list"] { gap:6px; background:#E3EAF6; padding:5px; border-radius:14px; width:fit-content; max-width:100%;
+                                    border:1px solid #CFDAEE; }
+.stTabs [data-baseweb="tab"] { height:38px; padding:0 16px; border-radius:10px; font-weight:700; color:#1E3A6E !important;
+                               background:transparent; transition:background .15s ease, color .15s ease; }
+.stTabs [data-baseweb="tab"] p, .stTabs [data-baseweb="tab"] span { color:inherit !important; }
+.stTabs [data-baseweb="tab"]:hover { background:#D3DEF2; }
+.stTabs [aria-selected="true"] { background:#16264A !important; color:#FFFFFF !important; box-shadow:0 4px 12px rgba(22,38,74,.28); }
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display:none; }
 div[data-testid="stToast"] { border-radius:14px; }
 
@@ -313,11 +329,12 @@ SETUP_STEPS = [  # (page, title, what it needs, required?)
     ("6 · Calculators", "Calculators", "BAR, AIF, initial investment", False),
     ("7 · Payment plans", "Payment plans", "a plan for every product", True),
     ("8 · Tax & benchmarks", "Tax & benchmarks", "tax, cost of equity, targets", True),
+    ("9 · Funding", "Funding", "optional – RERA escrow & construction loan", False),
 ]
 PAGE_SECTIONS = {
     "1 · Project & land": ["Project", "Land"], "2 · Scenarios": ["Scenarios"], "3 · Products": ["Products"],
     "4 · Product timing": ["Timing"], "5 · Cost heads": ["Costs"], "6 · Calculators": ["BAR", "AIF", "Initial investment"],
-    "7 · Payment plans": ["CLP"], "8 · Tax & benchmarks": ["Finance"],
+    "7 · Payment plans": ["CLP"], "8 · Tax & benchmarks": ["Finance"], "9 · Funding": ["Funding"],
 }
 
 
@@ -336,6 +353,7 @@ def setup_progress(project, issues, res) -> list:
         "6 · Calculators": True,
         "7 · Payment plans": bool(active) and all(project.plan(p.clp_plan) for p in active),
         "8 · Tax & benchmarks": (fin.tax_company > 0 or fin.tax_llp > 0) and fin.cost_of_equity > 0,
+        "9 · Funding": True,
     }
     out = []
     for page, title, need, req in SETUP_STEPS:
