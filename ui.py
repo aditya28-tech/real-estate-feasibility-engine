@@ -271,23 +271,34 @@ table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F
 .hl.dark .pill2 { background:rgba(94,234,212,.14); color:#5EEAD4; } .hl.dark .wm { color:#5EEAD4; opacity:.08; }
 .hl.dark .meter { background:rgba(255,255,255,.12); } .hl.dark .meter b { background:#fff; }
 
-/* ---------- our offer vs market (Land box) */
-.offer { background:linear-gradient(180deg, #FFFFFF, #F8FAFD); border:1px solid var(--line); border-radius:16px; padding:14px 16px 12px;
-         margin:6px 0 8px; box-shadow:var(--shadow); animation:rise .5s var(--ease) both; }
+/* ---------- our offer vs market (Land box) – adapts to the width it gets (container query) */
+.offer { container-type:inline-size; background:linear-gradient(180deg, #FFFFFF, #F8FAFD); border:1px solid var(--line); border-radius:16px;
+         padding:14px 16px 12px; margin:6px 0 8px; box-shadow:var(--shadow); animation:rise .5s var(--ease) both; }
 .offer .k { display:flex; align-items:center; gap:7px; font-size:.7rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
             color:var(--muted); margin-bottom:10px; }
 .offer .k .ms { color:var(--tealD); font-size:18px; }
 .offer .cols { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
-.offer .c { border-radius:12px; padding:9px 11px; background:#fff; border:1px solid var(--line); min-width:0; }
+.offer .c { display:flex; flex-direction:column; border-radius:12px; padding:10px 12px; background:#fff; border:1px solid var(--line); min-width:0; }
 .offer .c.me { background:linear-gradient(135deg, #0B1324, #16264A); border-color:#16264A; }
-.offer .c .l { font-size:.64rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); white-space:nowrap; }
+.offer .c .l { font-size:.64rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 .offer .c.me .l { color:#94A3B8; }
-.offer .c .v { font-size:1.12rem; font-weight:800; color:var(--ink); margin-top:2px; white-space:nowrap; }
-.offer .c.me .v { color:#fff; }
-.offer .c .t { font-size:.72rem; color:var(--muted); white-space:nowrap; }
+.offer .c .v { margin-top:3px; color:var(--ink); line-height:1.15; }
+.offer .c .v .n { font-size:1.15rem; font-weight:800; letter-spacing:-.01em; }
+.offer .c .v .u { font-size:.72rem; font-weight:700; color:var(--muted); margin-left:3px; }
+.offer .c.me .v { color:#fff; } .offer .c.me .v .u { color:#94A3B8; }
+.offer .c .t { font-size:.72rem; color:var(--muted); margin-top:2px; }
 .offer .c.me .t { color:#CBD5E1; }
-.offer .c .d { margin-top:5px; }
-.offer .scale { position:relative; height:40px; margin:14px 6px 2px; }
+.offer .c .bd { margin-top:auto; padding-top:7px; align-self:flex-start; }
+/* narrow (e.g. the Land box): one row per item – label on the left, number on the right */
+@container (max-width: 560px) {
+  .offer .cols { grid-template-columns:1fr; gap:8px; }
+  .offer .c { display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"l v" "t bd"; align-items:center;
+              column-gap:12px; row-gap:2px; padding:9px 12px; }
+  .offer .c .l { grid-area:l; } .offer .c .t { grid-area:t; margin:0; }
+  .offer .c .v { grid-area:v; margin:0; text-align:right; white-space:nowrap; }
+  .offer .c .bd { grid-area:bd; margin:0; padding:0; justify-self:end; }
+}
+.offer .scale { position:relative; height:40px; margin:14px 8px 2px; }
 .offer .scale .bar { position:absolute; left:0; right:0; top:15px; height:8px; border-radius:999px;
                      background:linear-gradient(90deg, #DDF5EF 0%, #DDF5EF var(--lim), #FBE3E4 var(--lim), #FBE3E4 100%); }
 .offer .scale .mk { position:absolute; top:0; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center;
@@ -295,7 +306,7 @@ table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F
 .offer .scale .mk i { width:3px; height:20px; border-radius:2px; background:var(--mc); margin-top:9px; }
 .offer .scale .mk span { font-size:.62rem; font-weight:800; color:var(--mc); white-space:nowrap; margin-top:2px; }
 .offer .scale .mk.me i { width:14px; height:14px; border-radius:50%; margin-top:12px; border:3px solid #fff; box-shadow:0 0 0 2px var(--mc); }
-.offer .foot { font-size:.74rem; color:var(--muted); margin-top:12px; }
+.offer .foot { font-size:.74rem; color:var(--muted); margin-top:12px; line-height:1.45; }
 
 /* ---------- small inline note (e.g. which quarter is Q1) */
 .qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
@@ -768,17 +779,17 @@ def offer_card_html(deal, offer_px, market_px, area, limit_px=None, limit_label=
     prem = offer_px / market_px - 1 if market_px else 0.0
     pd = f"<span class='d {'down' if prem > 0 else 'up'}'>{prem:+.1%} vs market</span>" if market_px else ""
     sub_me = f"{share:.1%} revenue share" if deal == "JV" and share is not None else "purchase price"
-    cols = [f"<div class='c me'><div class='l'>Our offer</div><div class='v'>₹{offer_px:,.0f} / sq yd</div>"
-            f"<div class='t'>₹{cr(offer_px):,.1f} Cr · {sub_me}</div><div class='d'>{pd}</div></div>",
-            f"<div class='c'><div class='l'>Market value</div><div class='v'>₹{market_px:,.0f} / sq yd</div>"
+    cols = [f"<div class='c me'><div class='l'>Our offer</div><div class='v'><span class='n'>₹{offer_px:,.0f}</span><span class='u'>/ sq yd</span></div>"
+            f"<div class='t'>₹{cr(offer_px):,.1f} Cr · {sub_me}</div><div class='bd'>{pd}</div></div>",
+            f"<div class='c'><div class='l'>Market value</div><div class='v'><span class='n'>₹{market_px:,.0f}</span><span class='u'>/ sq yd</span></div>"
             f"<div class='t'>₹{cr(market_px):,.1f} Cr</div></div>"]
     scale = foot = ""
     if limit_px is not None:
         room = limit_px / offer_px - 1 if offer_px else 0.0
         rd = (f"<span class='d {'up' if room >= 0 else 'down'}'>{'room' if room >= 0 else 'over by'} {abs(room):.1%}</span>")
         sub_lim = f"{limit_share:.1%} share · ₹{cr(limit_px):,.1f} Cr" if deal == "JV" and limit_share is not None else f"₹{cr(limit_px):,.1f} Cr"
-        cols.append(f"<div class='c'><div class='l'>{limit_label}</div><div class='v'>₹{limit_px:,.0f} / sq yd</div>"
-                    f"<div class='t'>{sub_lim}</div><div class='d'>{rd}</div></div>")
+        cols.append(f"<div class='c'><div class='l'>{limit_label}</div><div class='v'><span class='n'>₹{limit_px:,.0f}</span><span class='u'>/ sq yd</span></div>"
+                    f"<div class='t'>{sub_lim}</div><div class='bd'>{rd}</div></div>")
         top = max(offer_px, market_px, limit_px) * 1.15 or 1.0
         pos = lambda v: f"{min(max(v / top * 100, 2), 98):.1f}%"
         mk = lambda v, cls, col, lab: f"<div class='mk {cls}' style='left:{pos(v)};--mc:{col}'><i></i><span>{lab}</span></div>"
@@ -787,7 +798,7 @@ def offer_card_html(deal, offer_px, market_px, area, limit_px=None, limit_label=
         foot = (f"<div class='foot'>Green zone = prices that still earn {hurdle:.0%} developer IRR. "
                 f"{'You have negotiating room.' if room >= 0 else 'The offer is above what the hurdle allows.'}</div>")
     else:
-        cols.append("<div class='c'><div class='l'>Max at the hurdle</div><div class='v'>–</div>"
+        cols.append("<div class='c'><div class='l'>Max at the hurdle</div><div class='v'><span class='n'>–</span></div>"
                     "<div class='t'>appears when the deal has results</div></div>")
     return (f"<div class='offer'><div class='k'>{icon('handshake')}Our offer vs market</div><div class='cols'>{''.join(cols)}</div>"
             f"{scale}{foot}</div>")
