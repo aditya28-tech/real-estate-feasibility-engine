@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)
 ![Excel](https://img.shields.io/badge/Excel-Model-217346?logo=microsoftexcel&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-184%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-194%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 An **adaptive feasibility model for real estate development projects** (villas, apartments, plots, commercial and mixed use), built first in Excel and then rebuilt as a Python web app.
@@ -45,9 +45,12 @@ The engine turns those rules into quarter-by-quarter numbers, and every row is c
 | **📊 Dashboard** | A GO / REVIEW / NO-GO verdict, an IRR-vs-hurdle gauge, a deal score, 12 KPI cards, auto-written takeaways, a quick what-if playground and 7 interactive charts |
 | **🧪 Stress & Monte Carlo** | Live sliders (price, construction cost, sales period, delay), scenario comparison, tornado chart, heat maps, headroom, and a Monte Carlo simulation with probabilities |
 | **1 to 8 · Inputs** | Project & land, scenarios (all % changes, 0 = no change), products (with quick-add buttons), product timing with a live Gantt chart, 21 cost heads with a "where the money goes" chart, calculators, payment plans and tax & benchmarks |
+| **9 · Funding** | Optional **RERA escrow** (share of collections locked until construction ends) and a **construction loan** (sanction, interest, fee, draw window, cash sweep, repay-by quarter). Shows the developer's real equity cash flow, equity IRR, peak equity, interest cost and loan / escrow balances |
+| **🎯 Deal limits** | Reverse feasibility: the **maximum land price** (outright) or **highest landowner share** (JV) that still earns your target IRR or PAT margin, solved on the full model, with a curve and the limit at other targets |
+| **⚖️ Compare deals** | Save up to 4 versions of a deal (or open saved files) and compare them side by side: every headline number, the better value highlighted, cumulative cash curves and the exact inputs that differ |
 | **7 · Payment plans** | Fully custom plans with 9 trigger types, ready-made templates, and an interactive "buyer's payment journey" chart |
 | **✅ Checks & summary** | Every open check in plain English, grouped by step, with a "Fix →" button |
-| **Sidebar** | Setup progress, live mini-KPIs, save / open a project file, and a one-click **Excel report** (8 sheets) |
+| **Sidebar** | Setup progress, live mini-KPIs, save / open a project file, a one-click **Excel report** and a **one-page PDF investment memo** (verdict, key numbers, funding, cash curve, land limit, takeaways) |
 | **Live scoreboard** | On every input step: GDV, EBITDA margin, IRR, NPV and peak funding. Each number rolls from its previous value to the new one, with a change badge, a target bar and mini charts of collections and the funding curve |
 
 ### Sample results (Project Aurora, base case, JV deal)
@@ -87,9 +90,11 @@ inputs  ->  timeline  ->  curves  ->  collections  ->  costs  ->  cash flow  -> 
 | Collections | `engine/collections.py` | Bookings turned into cash: booking-linked and construction-linked payment-plan milestones, catch-up payments by late buyers, the landowner's revenue share |
 | Costs | `engine/costs.py` | All 21 cost heads plus land, stamp duty, brokerage, BAR / premium FAR, AIF interest and the initial investment |
 | Cash flow | `engine/cashflow.py` | Outflows by cost head, landowner advance and recovery, project and developer cash flow, P&L, IRR, NPV, peak investment, payback and 18 key metrics |
+| Funding | `engine/funding.py` | RERA escrow account, construction loan waterfall, equity cash flow and finance cost (Excel FUNDING sheet) |
+| Memo | `engine/memo.py` | The one-page A4 PDF investment memo |
 | Report | `engine/report.py` | KPI cards and the auto-written takeaways |
 | Stress | `engine/stress.py` | Levers, scenario comparison, sensitivities, heat maps, headroom, Monte Carlo |
-| Export | `engine/export.py` | The 8-sheet Excel report, and reopening a report as a project |
+| Export | `engine/export.py` | The Excel report (plus a Funding sheet when funding is on), and reopening a report as a project |
 
 ### A few rules worth knowing
 
@@ -97,6 +102,9 @@ inputs  ->  timeline  ->  curves  ->  collections  ->  costs  ->  cash flow  -> 
 - **Payment plans with any trigger.** Each milestone uses one of 9 trigger types: *Booking + days / months / quarters* (due that long after each buyer's booking; days and months round to the nearest quarter), *Launch / Construction start / Construction end + quarters*, *Construction % complete* (due in the quarter the product's cumulative construction crosses the %), *Fixed quarter* and *Fixed date*. Buyers who book after a milestone has fallen due pay it as a catch-up shortly after booking.
 - **Landowner (JV) payments.** The advance is paid first. The landowner then receives nothing more until his share of collections exceeds the advance, so the advance is recovered automatically.
 - **No double counting.** Items paid early as part of the initial investment (stamp duty, brokerage, legal, part of BAR) are taken out of their cost head's normal spending curve.
+- **RERA escrow (optional).** Up to the last construction quarter, the escrow % of every collection goes into a separate account that can only pay land and construction costs; the balance is released when construction ends.
+- **Construction loan (optional).** Drawn only when cash is short (inside the draw window, up to the sanction). Interest is charged each quarter on the opening balance (annual rate ÷ 4); the fee is paid at the first drawdown; the sweep % of surplus cash repays early and the whole balance is repaid by the "repay by" quarter. Interest and fees are deducted before tax.
+- **Two views of returns.** The verdict and benchmarks use the developer's cash before funding (the usual way to judge a deal); the Funding step shows the IRR and peak cash on the developer's own money after escrow and the loan.
 - **IRR** is calculated on quarterly cash flows and annualised as (1 + quarterly IRR) to the power 4, minus 1.
 
 ---
@@ -109,8 +117,9 @@ The Python engine was built to reproduce the Excel model exactly, then protected
 - **Two independent methods for collections** (fast formula vs following every group of buyers quarter by quarter) agree in 8 different situations.
 - **Accounting identities hold in 54 combinations** of scenario, deal type, project type and catch-up rule: developer cash equals EBITDA, every cost is paid exactly once, the landowner receives exactly his share.
 - **The new payment-plan triggers match Excel exactly**: a villa plan using every new trigger type (`data/Excel_CLP_Trigger_Check.xlsx`) gives identical collections, cash flow and P&L in Python and Excel.
+- **Funding matches Excel exactly**: with 70% escrow and a ₹60 Cr loan (`data/Excel_Funding_Check.xlsx`), every escrow, loan and equity row, the P&L with finance cost and the equity IRR, NPV and peak equity are identical in Python and Excel.
 - **The blank template is truly blank**: every input starts at 0 / empty, the model runs without errors, and typing the sample's inputs into it reproduces the sample's results exactly.
-- **184 automated tests** run in about 20 seconds.
+- **194 automated tests** run in about 20 seconds.
 
 Run them yourself:
 
@@ -143,8 +152,12 @@ app.py              the Streamlit app (start page, input screens, sidebar, navig
 ui.py               design system: theme CSS, animated numbers, live scoreboard, KPI cards, verdict, chart theme
 dashboard.py        dashboard screen and charts
 stress_view.py      stress testing and Monte Carlo screen
+funding_view.py     funding step charts and result tiles
+limits_view.py      deal limits: maximum land price / landowner share solver
+compare_view.py     compare deals side by side
 engine/             the calculation engine (no screens, fully testable)
-tests/              184 automated tests
+tests/              194 automated tests
+assets/fonts/       DejaVu Sans (draws the ₹ sign in the PDF memo)
 data/               sample project file and the Excel files used by the comparison tests
 docs/               the Excel template (all inputs 0), the filled sample, the user guide and a sample report
 notebooks/          step-by-step build notebooks for Google Colab (Steps 1 to 9)
@@ -158,7 +171,8 @@ images/             charts used in this README
 - Sample project with illustrative inputs; all regulatory and tax rates must be confirmed for a real deal.
 - The model horizon is 40 quarters (10 years).
 - Post-tax IRR is indicative: tax is spread in line with collections rather than by revenue-recognition rules.
-- No price escalation over time and no debt financing layer (equity cash flows only).
+- No price escalation over time.
+- Funding is one construction-loan facility with quarterly interest; the RERA escrow is modelled at project level (the landowner's JV share is paid from free cash).
 
 ---
 
