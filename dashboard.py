@@ -158,7 +158,7 @@ def render_dashboard(project, res, issues=()):
     st.markdown(ui.takeaways_html(takeaways(project, res)), unsafe_allow_html=True)
 
     # ---------- funding (only when RERA escrow or a loan is switched on, step 9)
-    if res["cashflow"].funding is not None and res["cashflow"].funding.on:
+    if getattr(res["cashflow"], "funding", None) is not None and res["cashflow"].funding.on:
         import funding_view
         ui.section("Funding: RERA escrow & construction loan")
         base = funding_view.unfunded(project)
