@@ -21,6 +21,7 @@ from .timeline import Timeline
 from .curves import Curves
 from .collections import Collections
 from .costs import CostResult
+from .funding import build_funding, FundingResult
 
 PULL = {"sd": "sd", "brok": "brok", "legal": "legal", "bar": "bar", "mkt": "marketing"}   # cost key -> initial item
 
@@ -70,6 +71,8 @@ class CashFlow:
     pnl: dict = field(default_factory=dict)
     metrics: dict = field(default_factory=dict)
     fy_summary: dict = field(default_factory=dict)
+    funding: FundingResult = None
+    equity_cf_post_tax: np.ndarray = None
     checks: list = field(default_factory=list)
 
 
@@ -115,20 +118,25 @@ def build_cashflow(project: Project, tl: Timeline, cv: Curves, co: Collections, 
     cf.project_cf = cf.inflow - cf.total_outflow
     cf.developer_cf = cf.project_cf - cf.lo_paid
 
-    # ---------------- P&L (Excel OUTPUT sections A–D)
+    # ---------------- funding: RERA escrow + construction loan (Excel FUNDING sheet) – all off at 0
+    fd = cf.funding = build_funding(project, tl, cf.inflow, cf.outflows, cf.developer_cf)
+    fin = fd.totals["finance_cost"]
+
+    # ---------------- P&L (Excel OUTPUT sections A–D); finance cost is deducted before tax
     rev, cost = cr.total_revenue, cr.total_cost
     ebitda = rev - cost
     tax_rate = project.finance.tax_llp if project.info.entity == "LLP" else project.finance.tax_company
-    tax = max(0.0, ebitda) * tax_rate
-    pat = ebitda - tax
+    tax = max(0.0, ebitda - fin) * tax_rate
+    pat = ebitda - fin - tax
     dev_rev = rev * cr.dev_share
     cf.pnl = dict(revenue=rev, total_cost=cost, ebitda=ebitda, ebitda_margin=ebitda / rev if rev else 0.0,
-                  tax_rate=tax_rate, tax=tax, pat=pat, pat_margin=pat / rev if rev else 0.0,
+                  finance_cost=fin, tax_rate=tax_rate, tax=tax, pat=pat, pat_margin=pat / rev if rev else 0.0,
                   developer_revenue=dev_rev, developer_cost=dev_rev - ebitda,
                   ebitda_margin_on_dev_share=ebitda / dev_rev if dev_rev else 0.0,
                   landowner_revenue=rev - dev_rev, construction_heads_total=cr.construction_heads_total)
     cf.tax = tax * co.profile
     cf.developer_cf_post_tax = cf.developer_cf - cf.tax
+    cf.equity_cf_post_tax = fd.equity_cf - cf.tax
 
     # ---------------- returns & funding metrics (Excel CASHFLOW section E + OUTPUT section E)
     qrate = (1 + project.finance.cost_of_equity) ** 0.25 - 1
@@ -159,6 +167,17 @@ def build_cashflow(project: Project, tl: Timeline, cv: Curves, co: Collections, 
         roce=roce, return_on_investment=roi, cagr=cagr, pat_margin=cf.pnl["pat_margin"], ebitda_margin=cf.pnl["ebitda_margin"],
         land_cost_to_gdv=A["land"] / rev if rev else 0.0, initial_investment_to_gdv=ii / rev if rev else 0.0)
 
+    # equity view (after RERA escrow and the loan). With funding switched off these equal the developer figures.
+    cum_e = np.cumsum(fd.equity_cf)
+    peak_e = max(0.0, -cum_e.min())
+    peak_eq = int(np.argmin(cum_e)) + 1 if peak_e > 0 else None
+    cf.metrics.update(
+        equity_irr=annual(irr(fd.equity_cf)), equity_irr_post_tax=annual(irr(cf.equity_cf_post_tax)),
+        equity_npv=npv(qrate, fd.equity_cf), peak_equity=peak_e, peak_equity_quarter=peak_eq,
+        peak_equity_date=tl.end_dates[peak_eq - 1] if peak_eq else None,
+        finance_cost=fin, loan_interest=fd.totals["interest"], loan_fees=fd.totals["fees"], loan_drawn=fd.totals["drawn"],
+        loan_max_balance=fd.totals["max_balance"], escrow_peak=fd.totals["peak_escrow"], funding_on=fd.on)
+
     # benchmark status (green = beats benchmark)
     bm = project.finance.benchmarks
     pairs = {"project_irr": "project_irr", "developer_irr": "developer_irr", "equity_multiple": "equity_multiple",
@@ -183,6 +202,7 @@ def build_cashflow(project: Project, tl: Timeline, cv: Curves, co: Collections, 
         cf.checks.append("[Cash flow] developer total cash does not equal EBITDA.")
     if abs(cf.tax.sum() - tax) > 1e-6:
         cf.checks.append("[Cash flow] tax spread does not equal P&L tax.")
+    cf.checks += fd.checks
     return cf
 
 
