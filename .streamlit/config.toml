@@ -7,6 +7,9 @@ textColor = "#0F172A"
 font = "sans serif"
 baseRadius = "0.7rem"
 borderColor = "#E4E9F1"
+dataframeHeaderBackgroundColor = "#16264A"
+dataframeHeaderTextColor = "#FFFFFF"
+dataframeBorderColor = "#D5DDEA"
 
 [theme.sidebar]
 backgroundColor = "#0B1324"
