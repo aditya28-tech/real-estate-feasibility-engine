@@ -338,6 +338,14 @@ table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F
 .sc.dark .foot { border-color:rgba(255,255,255,.14); } .sc.dark .meter { background:rgba(255,255,255,.12); } .sc.dark .meter b { background:#fff; }
 .sc.dark .ico { background:rgba(94,234,212,.14); color:#5EEAD4; } .sc.dark .wm { color:#5EEAD4; opacity:.08; }
 
+/* ---------- save status in the sidebar */
+.unsaved { display:flex; gap:9px; align-items:flex-start; margin:8px 0 8px; padding:10px 12px; border-radius:12px; font-size:.8rem;
+           line-height:1.4; color:#FDE68A; background:rgba(217,142,4,.14); border:1px solid rgba(245,180,40,.35); animation:rise .4s var(--ease) both; }
+.unsaved b { color:#FEF3C7; }
+.unsaved .ms { color:#FBBF24; font-size:20px; margin-top:1px; }
+.saved { display:flex; gap:8px; align-items:center; margin:8px 0 4px; font-size:.78rem; color:#99F6E4; }
+.saved .ms { color:#5EEAD4; font-size:18px; }
+
 /* ---------- small inline note (e.g. which quarter is Q1) */
 .qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
          color:#0F5F56; background:linear-gradient(90deg, #E6FAF6, #F3F8FF); border:1px solid #CDEFE8; animation:rise .4s var(--ease) both; }
