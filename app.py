@@ -105,7 +105,7 @@ def load(project, message, reset=False):
     down to zero, and plays a short 'back to zero' wipe."""
     ss.project = project
     keep = ("last_score",) if reset else ()
-    for k in ("report", "mc", "celebrated", "done_steps", "last_score", "prev_score", "last_fp"):
+    for k in ("report", "mc", "celebrated", "done_steps", "last_score", "prev_score", "last_fp", "baseline_fp", "saved_once"):
         if k not in keep:
             ss.pop(k, None)
     ss.toast_msg = message
@@ -115,6 +115,22 @@ def load(project, message, reset=False):
 
 
 FINGERPRINT = json.dumps(to_dict(P), sort_keys=True, default=str)
+ss.setdefault("baseline_fp", FINGERPRINT)            # the project as it was opened, loaded or last saved
+UNSAVED = FINGERPRINT != ss.baseline_fp
+
+
+def _mark_saved():
+    """Runs when any 'Save' button is clicked: the downloaded file now matches the project, so the reminder clears."""
+    ss.baseline_fp = json.dumps(to_dict(ss.project), sort_keys=True, default=str)
+    ss.saved_once = True
+    ss.toast_msg = "Progress saved – open this file any time with 'Open project file'"
+
+
+def save_button(label=":material/save: Save project file", key=None, **kw):
+    """One-click download of the project file (.json). Opening it later restores every input exactly."""
+    st.download_button(label, json.dumps(to_dict(P), indent=2, ensure_ascii=False),
+                       file_name=f"{(P.info.name or 'project').split(' (')[0].replace(' ', '_')}.json",
+                       mime="application/json", on_click=_mark_saved, key=key, **kw)
 
 
 @st.cache_data(show_spinner="Running the stress tables (about 150 model runs)…", max_entries=8)
@@ -188,9 +204,12 @@ def step_header(page: str, title: str, subtitle: str):
 def step_footer(page: str):
     i = STEP_PAGES.index(page)
     st.divider()
-    c1, _, c3 = st.columns([1, 2, 1])
+    c1, _, c2, c3 = st.columns([1, 0.6, 1, 1])
     if i > 0 and c1.button(f"← {STEP_PAGES[i - 1]}", width="stretch", key=f"prev_{i}"):
         go_to(STEP_PAGES[i - 1])
+    with c2:
+        save_button(":material/save: Save progress" + (" ●" if UNSAVED else ""), key=f"save_{i}", width="stretch",
+                    help="Downloads your project file. Open it later (sidebar → Save / open) to carry on exactly where you left off.")
     nxt = STEP_PAGES[i + 1] if i + 1 < len(STEP_PAGES) else "📊 Dashboard"
     if c3.button(f"{nxt} →", width="stretch", type="primary", key=f"next_{i}"):
         go_to(nxt)
@@ -290,6 +309,12 @@ with st.sidebar:
     req = [s for s in STEPS if s["required"]]
     n_done = sum(s["done"] for s in req)
     st.progress(n_done / len(req), text=f"Setup progress · {n_done} of {len(req)} steps")
+    if UNSAVED:
+        st.markdown(f"<div class='unsaved'>{ui.icon('edit_note')}<span><b>Unsaved changes</b><br>Save your progress so a refresh "
+                    "or a closed tab doesn't lose them.</span></div>", unsafe_allow_html=True)
+        save_button(":material/save: Save progress now", key="save_side", type="primary", width="stretch")
+    elif ss.get("saved_once"):
+        st.markdown(f"<div class='saved'>{ui.icon('cloud_done')}<span>All changes saved to your file</span></div>", unsafe_allow_html=True)
     if "goto" in ss:
         ss.nav = ss.pop("goto")
     page = st.radio("Go to", PAGES, key="nav", format_func=badge, label_visibility="collapsed")
@@ -336,9 +361,7 @@ with st.sidebar:
         elif memo:
             st.caption("Inputs changed since the last memo – build it again.")
     with st.expander(":material/save: Save / open", expanded=False):
-        st.download_button(":material/save: Save project file", json.dumps(to_dict(P), indent=2, ensure_ascii=False),
-                           file_name=f"{(P.info.name or 'project').split(' (')[0].replace(' ', '_')}.json",
-                           mime="application/json", width="stretch")
+        save_button(key="save_exp", width="stretch")
         handle_upload("up_sidebar", "Open project file / report")
     c1, c2 = st.columns(2)
     if c1.button(":material/auto_awesome: Sample", width="stretch", help="Load the dummy sample project (Project Aurora) to explore"):
