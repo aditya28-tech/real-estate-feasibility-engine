@@ -505,15 +505,14 @@ elif page == "2 · Scenarios":
             s.delay_q = int(n("Delay (quarters)"))
         rerun_after_edit("ed_scen")
     if ALL_OK:
-        st.markdown("##### :material/visibility: Scenario preview")
-        cols = st.columns(len(P.scenarios))
-        for col, s in zip(cols, P.scenarios):
+        ui.section("Scenario preview")
+        rows = []
+        for s in P.scenarios:
             o = outcome(P, scenario=s.name)
-            with col.container(border=True):
-                st.markdown(f"**{s.name}**" + ("  · *active*" if s.name == P.info.scenario else ""))
-                st.metric("Developer IRR", ui.fmt_pct(o["developer_irr"]))
-                st.metric("PAT", ui.fmt_cr(o["pat"]))
-                st.caption(f"Peak ₹{o['peak']:,.1f} Cr · payback {'Q' + str(o['payback_q']) if o['payback_q'] else 'never'}")
+            rows.append(dict(name=s.name, irr=o["developer_irr"], pat=o["pat"], peak=o["peak"], payback=o["payback_q"],
+                             price=s.price_change, cost=s.cost_change, speed=s.sales_period_change, delay=s.delay_q))
+        st.markdown(ui.scenario_cards_html(rows, P.info.scenario, P.finance.benchmarks.get("developer_irr") or 0), unsafe_allow_html=True)
+        st.caption("Badges compare each scenario with the active one. The bar's dark tick is your developer-IRR hurdle.")
     else:
         st.caption("A side-by-side preview of the three scenarios appears here once all checks pass.")
     step_footer(page)
@@ -715,10 +714,18 @@ elif page == "5 · Cost heads":
         rerun_after_edit("ed_cost")
     if RES and RES["costs"].total_cost > 0:
         cr = RES["costs"]
-        m1, m2, m3 = st.columns(3)
-        m1.metric("TOTAL COST", f"₹{cr.total_cost:,.2f} Cr")
-        m2.metric("Cost / GDV", ui.fmt_pct(cr.total_cost / cr.total_revenue) if cr.total_revenue else "–")
-        m3.metric("Cost per sq ft", f"₹{cr.total_cost * CRORE / tsa:,.0f}" if tsa else "–")
+        big = max(((c.name, amounts[c.key]) for c in P.costs if amounts.get(c.key, 0) > 0), key=lambda x: x[1], default=("–", 0.0))
+        cgdv = cr.total_cost / cr.total_revenue if cr.total_revenue else None
+        st.markdown(ui.headline_html([
+            dict(icon="construction", label="Total cost", value=f"₹{cr.total_cost:,.2f} Cr", color="#F97316", soft="#FFF1E6", dark=True,
+                 pill=f"{sum(1 for c in P.costs if amounts.get(c.key, 0) > 0)} active cost heads", note="incl. land"),
+            dict(icon="pie_chart", label="Cost / GDV", value=ui.fmt_pct(cgdv) if cgdv is not None else "–", color=ui.CORAL, soft="#FFF1E6",
+                 pill=f"EBITDA margin {1 - cgdv:.1%}" if cgdv is not None else "add revenue", note="lower is better"),
+            dict(icon="square_foot", label="Cost per sq ft", value=f"₹{cr.total_cost * CRORE / tsa:,.0f}" if tsa else "–", color=ui.BLUE,
+                 soft="#ECF0FD", pill=f"on {tsa:,.0f} sq ft" if tsa else "add saleable area", note="saleable area"),
+            dict(icon="leaderboard", label="Largest cost head", value=f"₹{big[1]:,.1f} Cr", color=ui.NAVY, soft="#EEF2FB",
+                 pill=f"{big[1] / cr.total_cost:.0%} of total" if cr.total_cost else "", note=big[0][:34]),
+        ]), unsafe_allow_html=True)
         top = pd.Series({c.name: amounts[c.key] for c in P.costs if amounts.get(c.key, 0) > 0}).sort_values()
         f = go.Figure(go.Bar(x=top.values, y=top.index, orientation="h", marker_color=ui.NAVY, text=[f"₹{x:,.1f}" for x in top.values],
                              textposition="outside"))
