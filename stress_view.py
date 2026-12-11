@@ -199,11 +199,17 @@ def render_stress(P, fingerprint: str, tables_fn=None):
     st.subheader("E · Headroom – how much can go wrong?")
     hr = T["headroom"]
     pct0 = lambda v: "beyond the tested range" if v is None else f"{v:+.1%}"
-    e = st.columns(4)
-    e[0].metric("Price shock → EBITDA = 0", pct0(hr["price_to_zero_ebitda"]))
-    e[1].metric("Cost overrun → EBITDA = 0", pct0(hr["cost_to_zero_ebitda"]))
-    e[2].metric(f"Price shock → IRR = {hurdle:.0%}", pct0(hr["price_to_hurdle"]))
-    e[3].metric(f"Cost overrun → IRR = {hurdle:.0%}", pct0(hr["cost_to_hurdle"]))
+    tag = lambda v: "beyond the tested range" if v is None else ("big cushion" if abs(v) >= 0.25 else ("some cushion" if abs(v) >= 0.10 else "thin"))
+    st.markdown(ui.headline_html([
+        dict(icon="sell", label="Price fall → EBITDA = 0", value=pct0(hr["price_to_zero_ebitda"]), color=ui.CORAL, soft="#FFF1E6",
+             pill=tag(hr["price_to_zero_ebitda"]), note="before any profit is lost"),
+        dict(icon="construction", label="Cost overrun → EBITDA = 0", value=pct0(hr["cost_to_zero_ebitda"]), color=ui.CORAL, soft="#FFF1E6",
+             pill=tag(hr["cost_to_zero_ebitda"]), note="on construction cost"),
+        dict(icon="sell", label=f"Price fall → IRR = {hurdle:.0%}", value=pct0(hr["price_to_hurdle"]), color=ui.BLUE, soft="#ECF0FD",
+             pill=tag(hr["price_to_hurdle"]), note="before the hurdle is missed"),
+        dict(icon="construction", label=f"Cost overrun → IRR = {hurdle:.0%}", value=pct0(hr["cost_to_hurdle"]), color=ui.BLUE,
+             soft="#ECF0FD", pill=tag(hr["cost_to_hurdle"]), note="before the hurdle is missed"),
+    ]), unsafe_allow_html=True)
     st.caption(("Sales speed: IRR stays above the hurdle even if sales take 200% longer. " if hr["speed_to_hurdle"] is None
                 else f"Sales speed: IRR reaches the hurdle when sales take {hr['speed_to_hurdle']:+.0%} longer. ") +
                ("Delay: IRR stays above the hurdle for every delay the model can test (up to 12 quarters)." if hr["delay_to_hurdle"] is None
@@ -250,11 +256,17 @@ def render_stress(P, fingerprint: str, tables_fn=None):
         thr = st.slider("Show the probability of developer IRR being at least…", 0, 150, int(round(mc["hurdle"] * 100)), 1, format="%d%%") / 100
         irr_ok = mc["irr"][~np.isnan(mc["irr"])]
         p_thr = float(np.mean(irr_ok >= thr)) if len(irr_ok) else 0.0
-        k = st.columns(4)
-        k[0].metric(f"P(developer IRR ≥ {thr:.0%})", f"{p_thr:.1%}")
-        k[1].metric("P(NPV > 0)", f"{mc['p_npv_positive']:.1%}")
-        k[2].metric("P(loss: PAT < 0)", f"{mc['p_loss']:.1%}")
-        k[3].metric("Peak investment P90", f"₹{mc['peak_p90']:,.1f} Cr", f"worst ₹{mc['peak_max']:,.1f} Cr", delta_color="off")
+        conf = lambda p: "very likely" if p >= 0.9 else ("likely" if p >= 0.6 else ("coin toss" if p >= 0.4 else "unlikely"))
+        st.markdown(ui.headline_html([
+            dict(icon="target", label=f"Chance IRR ≥ {thr:.0%}", value=f"{p_thr:.1%}", color="#14B8A6", soft="#E6FAF6", dark=True,
+                 pill=conf(p_thr), note=f"of {mc['n']:,} runs"),
+            dict(icon="savings", label="Chance NPV > 0", value=f"{mc['p_npv_positive']:.1%}", color=ui.GREEN, soft="#E3F5EA",
+                 pill=conf(mc["p_npv_positive"]), note="value created"),
+            dict(icon="warning", label="Chance of a loss", value=f"{mc['p_loss']:.1%}", color=ui.RED, soft="#FDE8E8",
+                 pill="PAT below zero", note=""),
+            dict(icon="account_balance", label="Peak investment (P90)", value=f"₹{mc['peak_p90']:,.1f} Cr", color=ui.NAVY, soft="#EEF2FB",
+                 pill=f"worst ₹{mc['peak_max']:,.1f} Cr", note="9 in 10 runs need less"),
+        ]), unsafe_allow_html=True)
         st.info(f"In {mc['n']:,} random scenarios the developer IRR is between **{mc['irr_p10']:.0%}** (P10 – only 1 in 10 runs is worse) "
                 f"and **{mc['irr_p90']:.0%}** (P90), with a median of **{mc['irr_p50']:.0%}**. "
                 f"There is a **{p_thr:.0%}** chance it is at least {thr:.0%}." +
