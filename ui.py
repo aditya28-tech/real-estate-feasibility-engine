@@ -308,6 +308,36 @@ table.cmp tbody tr:hover td, table.cmp tbody tr:hover th { background-color:#F3F
 .offer .scale .mk.me i { width:14px; height:14px; border-radius:50%; margin-top:12px; border:3px solid #fff; box-shadow:0 0 0 2px var(--mc); }
 .offer .foot { font-size:.74rem; color:var(--muted); margin-top:12px; line-height:1.45; }
 
+/* ---------- scenario preview cards (step 2) */
+.scgrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; margin:6px 0 10px; }
+@media (max-width: 1000px) { .scgrid { grid-template-columns:1fr; } }
+.sc { --c:var(--navy); --cb:#EEF2FB; position:relative; overflow:hidden; border-radius:18px; padding:16px 18px 14px; background:#fff;
+      border:1px solid var(--line); box-shadow:var(--shadow); animation:rise .55s var(--ease) both;
+      transition:transform .2s var(--ease), box-shadow .2s ease; }
+.sc:hover { transform:translateY(-3px); box-shadow:var(--shadow-hi); }
+.sc::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 35%, #fff)); }
+.sc .wm { position:absolute; right:-6px; bottom:-14px; font-size:96px; color:var(--c); opacity:.06; }
+.sc .hd { display:flex; align-items:center; gap:10px; }
+.sc .ico { width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:20px; color:var(--c);
+           background:var(--cb); flex:none; }
+.sc .nm { font-weight:800; font-size:1rem; color:var(--ink); }
+.sc .act { margin-left:auto; font-size:.62rem; font-weight:800; letter-spacing:.1em; padding:3px 8px; border-radius:999px; color:#fff;
+           background:var(--c); }
+.sc .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+.sc .l { font-size:.66rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.sc .v { font-size:1.6rem; font-weight:800; color:var(--ink); letter-spacing:-.03em; margin:2px 0 4px; white-space:nowrap; }
+.sc .v.s { font-size:1.25rem; margin-top:6px; }
+.sc .meter { margin-top:12px; }
+.sc .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.sc .chip3 { font-size:.68rem; font-weight:700; color:var(--slate); background:var(--soft); border:1px solid var(--line); padding:2px 8px; border-radius:999px; }
+.sc .foot { display:flex; gap:14px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); font-size:.76rem; color:var(--muted); }
+.sc .foot b { color:var(--ink); }
+.sc.dark { background:linear-gradient(135deg, #0B1324, #16264A); border-color:#16264A; }
+.sc.dark .nm, .sc.dark .v, .sc.dark .foot b { color:#fff; } .sc.dark .l, .sc.dark .foot { color:#94A3B8; }
+.sc.dark .chip3 { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.12); color:#CBD5E1; }
+.sc.dark .foot { border-color:rgba(255,255,255,.14); } .sc.dark .meter { background:rgba(255,255,255,.12); } .sc.dark .meter b { background:#fff; }
+.sc.dark .ico { background:rgba(94,234,212,.14); color:#5EEAD4; } .sc.dark .wm { color:#5EEAD4; opacity:.08; }
+
 /* ---------- small inline note (e.g. which quarter is Q1) */
 .qnote { display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 12px; border-radius:10px; font-size:.84rem;
          color:#0F5F56; background:linear-gradient(90deg, #E6FAF6, #F3F8FF); border:1px solid #CDEFE8; animation:rise .4s var(--ease) both; }
@@ -802,6 +832,32 @@ def offer_card_html(deal, offer_px, market_px, area, limit_px=None, limit_label=
                     "<div class='t'>appears when the deal has results</div></div>")
     return (f"<div class='offer'><div class='k'>{icon('handshake')}Our offer vs market</div><div class='cols'>{''.join(cols)}</div>"
             f"{scale}{foot}</div>")
+
+
+def scenario_cards_html(rows, active, hurdle) -> str:
+    """rows: dict(name, irr, pat, peak, payback, price, cost, speed, delay). Deltas are measured against the active scenario."""
+    ref = next((r for r in rows if r["name"] == active), rows[0] if rows else None)
+    tone = lambda n: ("#12A150", "#E3F5EA", "trending_up") if "best" in n.lower() else (
+        ("#E5484D", "#FDE8E8", "trending_down") if "worst" in n.lower() else ("#3E63DD", "#ECF0FD", "balance"))
+    out = []
+    for i, r in enumerate(rows):
+        col, soft, ic = tone(r["name"])
+        is_act = r["name"] == active
+        d = 0.07 * i
+        irr_d = "" if is_act or r["irr"] is None or ref["irr"] is None else _delta_html(r["irr"], ref["irr"], "irr")
+        pat_d = "" if is_act else _delta_html(r["pat"], ref["pat"], "pat")
+        bar = meter_html(r["irr"], hurdle, "#5EEAD4" if is_act else col, d + 0.2, caption=False) if (r["irr"] is not None and hurdle) else ""
+        ch = [f"price {r['price']:+.0%}", f"cost {r['cost']:+.0%}", f"sales period {r['speed']:+.0%}", f"delay {r['delay']}q"]
+        chips = "".join(f"<span class='chip3'>{c}</span>" for c in ch)
+        out.append(
+            f"<div class='sc{' dark' if is_act else ''}' style='--c:{col};--cb:{soft};animation-delay:{d:.2f}s'><span class='ms wm'>{ic}</span>"
+            f"<div class='hd'><div class='ico'>{icon(ic)}</div><div class='nm'>{_html.escape(r['name'])}</div>"
+            f"{'<span class=act>ACTIVE</span>' if is_act else ''}</div>"
+            f"<div class='two'><div><div class='l'>Developer IRR</div><div class='v'>{count_html(fmt_pct(r['irr']), delay=d)}</div>{irr_d}</div>"
+            f"<div><div class='l'>PAT</div><div class='v s'>{count_html(fmt_cr(r['pat']), delay=d)}</div>{pat_d}</div></div>{bar}"
+            f"<div class='chips'>{chips}</div>"
+            f"<div class='foot'><span>Peak <b>{fmt_cr(r['peak'])}</b></span><span>Payback <b>{('Q' + str(r['payback'])) if r['payback'] else 'never'}</b></span></div></div>")
+    return "<div class='scgrid'>" + "".join(out) + "</div>"
 
 
 VERDICT_ICON = {"go": "verified", "review": "rule", "nogo": "block", "empty": "hourglass_empty"}
