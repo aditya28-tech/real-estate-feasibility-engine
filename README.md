@@ -50,6 +50,7 @@ The engine turns those rules into quarter-by-quarter numbers, and every row is c
 | **⚖️ Compare deals** | Save up to 4 versions of a deal (or open saved files) and compare them side by side: every headline number, the better value highlighted, cumulative cash curves and the exact inputs that differ |
 | **7 · Payment plans** | Fully custom plans with 9 trigger types, ready-made templates, and an interactive "buyer's payment journey" chart |
 | **✅ Checks & summary** | Every open check in plain English, grouped by step, with a "Fix →" button |
+| **Saving** | A "Save progress" button at the bottom of every step and an "Unsaved changes" reminder in the sidebar. Saving downloads a small project file; "Open project file" restores every input exactly |
 | **Sidebar** | Setup progress, live mini-KPIs, save / open a project file, a one-click **Excel report** and a **one-page PDF investment memo** (verdict, key numbers, funding, cash curve, land limit, takeaways) |
 | **Live scoreboard** | On every input step: GDV, EBITDA margin, IRR, NPV and peak funding. Each number rolls from its previous value to the new one, with a change badge, a target bar and mini charts of collections and the funding curve |
 
